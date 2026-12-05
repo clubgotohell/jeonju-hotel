@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>전주 벙커호텔 실매물 자동순위·투자 대시보드</title>
+  <title>전주 독립형 벙커호텔 실매물 대시보드 (v10 통합완성)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -12,12 +12,12 @@
     body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; background:#f8fafc; color:#0f172a; }
     .leaflet-container { background:#e2e8f0; font-family: 'Pretendard', sans-serif; }
     .pin {
-      display:inline-flex; align-items:center; gap:3px; padding:4px 9px; border-radius:9999px;
+      display:inline-flex; align-items:center; gap:4px; padding:4px 9px; border-radius:9999px;
       font-size:11px; font-weight:800; color:#fff; white-space:nowrap;
       border:2px solid #fff; box-shadow:0 3px 10px rgba(15,23,42,0.32); cursor:pointer; transition:transform .12s;
     }
     .pin:hover { transform:scale(1.06); }
-    .pin.active { box-shadow:0 0 0 3px #facc15, 0 5px 14px rgba(15,23,42,0.45); transform:scale(1.1); }
+    .pin.active { box-shadow:0 0 0 3px #facc15, 0 5px 14px rgba(15,23,42,0.45); transform:scale(1.1); z-index:999 !important; }
     .pin-top { background:linear-gradient(135deg,#e11d48,#b91c1c); }
     .pin-auction { background:#e11d48; }
     .pin-urgent { background:#4f46e5; }
@@ -33,27 +33,27 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- 상단 바 -->
+  <!-- 상단 헤더 -->
   <header class="bg-slate-900 text-white px-4 py-2.5 sticky top-0 z-[1000] shadow">
     <div class="max-w-[1580px] mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="text-lg">🏨</span>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-sm sm:text-base font-extrabold">전주 독립형 벙커호텔 · 자동순위 투자 대시보드</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-slate-950">⚡ 복붙 즉시 자동순위</span>
+            <h1 class="text-sm sm:text-base font-extrabold">전주 독립형 벙커호텔 · 실매물 자동순위 대시보드</h1>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-slate-950">복붙·지도·계산기 연동</span>
           </div>
-          <p class="text-[11px] text-slate-400">안전마진(30)·숙박용도(25)·입지(20)·권리리스크(15)·예산적합(10) · 경매 입찰일 &amp; 핵심상권 표시</p>
+          <p class="text-[11px] text-slate-400">안전마진(30)·숙박용도(25)·입지(20)·권리안전(15)·예산적합(10) · 입찰일 &amp; 핵심상권 표시</p>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <button onclick="openPasteModal()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow">📋 복붙 즉시등록 (자동순위)</button>
-        <button onclick="openFormModal()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold">+ 직접입력</button>
-        <button onclick="openGalleryModal()" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">🖼️ 한눈에 비교</button>
-        <button onclick="copyShareLink()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">🔗 친구 공유링크</button>
-        <button onclick="copySelectedText()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">📄 선택복사</button>
-        <button onclick="resetDefault9()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 font-semibold" title="검증 실매물 9건 복원">초기화</button>
+        <button type="button" onclick="openPasteModal()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow">📋 복붙 즉시등록</button>
+        <button type="button" onclick="openFormModal()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold">+ 직접입력</button>
+        <button type="button" onclick="openGalleryModal()" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">🖼️ 한눈에 비교</button>
+        <button type="button" onclick="copyShareLink()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">🔗 친구 공유링크</button>
+        <button type="button" onclick="copySelectedText()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">📄 선택복사</button>
+        <button type="button" onclick="resetDefault9()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 font-semibold" title="검증 실매물 9건 복원">초기화</button>
       </div>
     </div>
   </header>
@@ -62,12 +62,12 @@
   <div class="bg-white border-b border-slate-200 px-4 py-2 text-xs">
     <div class="max-w-[1580px] mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <button id="f-all" onclick="setFilter('all')" class="px-2.5 py-1 rounded-full font-bold bg-slate-900 text-white">전체 (<span id="c-all">0</span>)</button>
-        <button id="f-top" onclick="setFilter('top')" class="px-2.5 py-1 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">🏆 상위 추천 (<span id="c-top">0</span>)</button>
-        <button id="f-hanok" onclick="setFilter('hanok')" class="px-2.5 py-1 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">🏯 한옥·객사권 (<span id="c-hanok">0</span>)</button>
-        <button id="f-auction" onclick="setFilter('auction')" class="px-2.5 py-1 rounded-full font-bold bg-pink-50 text-pink-700 border border-pink-200">⚖️ 경매 (<span id="c-auction">0</span>)</button>
-        <button id="f-urgent" onclick="setFilter('urgent')" class="px-2.5 py-1 rounded-full font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">🥕 당근 (<span id="c-urgent">0</span>)</button>
-        <button id="f-hub" onclick="toggleHubs()" class="px-2.5 py-1 rounded-full font-bold bg-slate-800 text-yellow-300">★ 핵심상권 ON</button>
+        <button type="button" id="f-all" onclick="setFilter('all')" class="px-2.5 py-1 rounded-full font-bold bg-slate-900 text-white">전체 (<span id="c-all">0</span>)</button>
+        <button type="button" id="f-top" onclick="setFilter('top')" class="px-2.5 py-1 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">🏆 상위 추천 (<span id="c-top">0</span>)</button>
+        <button type="button" id="f-hanok" onclick="setFilter('hanok')" class="px-2.5 py-1 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">🏯 한옥·객사권 (<span id="c-hanok">0</span>)</button>
+        <button type="button" id="f-auction" onclick="setFilter('auction')" class="px-2.5 py-1 rounded-full font-bold bg-pink-50 text-pink-700 border border-pink-200">⚖️ 경매 (<span id="c-auction">0</span>)</button>
+        <button type="button" id="f-urgent" onclick="setFilter('urgent')" class="px-2.5 py-1 rounded-full font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">🥕 당근 (<span id="c-urgent">0</span>)</button>
+        <button type="button" id="f-hub" onclick="toggleHubs()" class="px-2.5 py-1 rounded-full font-bold bg-slate-800 text-yellow-300">★ 핵심상권 ON</button>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-[11px]">
         <a href="https://m.richgo.ai/auction/hub/court/%EC%A0%84%EC%A3%BC%EC%A7%80%EB%B0%A9%EB%B2%95%EC%9B%90/%EC%88%99%EB%B0%95" target="_blank" class="text-rose-600 font-bold hover:underline">리치고 숙박경매 ↗</a>
@@ -79,28 +79,28 @@
     </div>
   </div>
 
-  <!-- 메인 2단 -->
+  <!-- 메인 2단 레이아웃 -->
   <main class="max-w-[1580px] w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3">
     <!-- 좌측: 지도 + 밸류애드·엑시트 계산기 -->
     <section class="lg:col-span-7 flex flex-col gap-3">
-      <div class="relative bg-white rounded-2xl border border-slate-200 overflow-hidden h-[430px] lg:h-[560px]">
+      <div class="relative bg-white rounded-2xl border border-slate-200 overflow-hidden h-[430px] lg:h-[550px]">
         <div id="map" class="w-full h-full z-0"></div>
         <div class="absolute top-3 right-3 z-[500] flex bg-white/95 rounded-xl shadow border p-1 text-[11px] font-bold">
-          <button id="m-road" onclick="setMapMode('road')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white">한글지도</button>
-          <button id="m-sat" onclick="setMapMode('sat')" class="px-2.5 py-1 rounded-lg text-slate-600">위성+지명</button>
-          <button onclick="resetView()" class="px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">전체뷰</button>
+          <button type="button" id="m-road" onclick="setMapMode('road')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white">한글지도</button>
+          <button type="button" id="m-sat" onclick="setMapMode('sat')" class="px-2.5 py-1 rounded-lg text-slate-600">위성+지명</button>
+          <button type="button" onclick="resetView()" class="px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">전체뷰</button>
         </div>
-        <div id="mapBar" class="absolute bottom-3 left-3 z-[500] bg-slate-900/95 text-white px-3.5 py-2 rounded-xl text-xs shadow-lg max-w-[380px]"></div>
+        <div id="mapBar" class="absolute bottom-3 left-3 z-[500] bg-slate-900/95 text-white px-3.5 py-2 rounded-xl text-xs shadow-lg max-w-[390px]"></div>
       </div>
 
       <!-- 밸류애드·엑시트 수익률 계산기 -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-3.5">
+      <div id="calcBox" class="bg-white rounded-2xl border border-slate-200 p-3.5">
         <div class="flex items-center justify-between mb-2">
           <h2 class="text-xs font-extrabold text-slate-900">💰 독립형 벙커호텔 밸류애드 &amp; 엑시트 계산기</h2>
-          <span id="calcLabel" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">선택 매물 기준</span>
+          <span id="calcLabel" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">선택 매물 기준</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mb-2.5">
-          <label><span class="text-[11px] text-slate-500">매입가 (억)</span><input id="c-buy" type="number" step="0.01" value="4.35" oninput="calc()" class="mt-0.5 w-full px-2 py-1 border rounded-lg font-bold" /></label>
+          <label><span class="text-[11px] text-slate-500">매입가 (억)</span><input id="c-buy" type="number" step="0.01" value="6.21" oninput="calc()" class="mt-0.5 w-full px-2 py-1 border rounded-lg font-bold" /></label>
           <label><span class="text-[11px] text-slate-500">리모델링·소방 (억)</span><input id="c-reno" type="number" step="0.1" value="6.5" oninput="calc()" class="mt-0.5 w-full px-2 py-1 border rounded-lg font-bold" /></label>
           <label><span class="text-[11px] text-slate-500">객실 수 (실)</span><input id="c-rooms" type="number" value="20" oninput="calc()" class="mt-0.5 w-full px-2 py-1 border rounded-lg font-bold" /></label>
           <label><span class="text-[11px] text-slate-500">1박 객단가 ADR (만)</span><input id="c-adr" type="number" step="0.5" value="11" oninput="calc()" class="mt-0.5 w-full px-2 py-1 border rounded-lg font-bold" /></label>
@@ -119,39 +119,38 @@
       </div>
     </section>
 
-    <!-- 우측: 상세 + 전체순위목록 -->
+    <!-- 우측: 상세 + 자동 순위표 -->
     <aside class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden h-[730px] lg:h-[810px]">
       <div class="flex border-b border-slate-200 bg-slate-50 text-xs font-extrabold">
-        <button id="t-detail" onclick="setTab('detail')" class="flex-1 py-2.5 bg-white border-b-2 border-slate-900">📌 매물 상세·입찰일</button>
-        <button id="t-list" onclick="setTab('list')" class="flex-1 py-2.5 text-slate-500">🏆 자동 순위표 (<span id="c-list">0</span>)</button>
+        <button type="button" id="t-detail" onclick="setTab('detail')" class="flex-1 py-2.5 bg-white border-b-2 border-slate-900">📌 매물 상세·입찰일</button>
+        <button type="button" id="t-list" onclick="setTab('list')" class="flex-1 py-2.5 text-slate-500">🏆 자동 순위표 (<span id="c-list">0</span>)</button>
       </div>
       <div id="p-detail" class="flex-1 overflow-y-auto p-3.5 scroll-thin space-y-2.5"></div>
       <div id="p-list" class="hidden flex-1 overflow-y-auto p-3 scroll-thin space-y-2"></div>
     </aside>
   </main>
 
-  <!-- 1. 복붙 즉시 자동순위 등록 모달 -->
+  <!-- 1. 복붙 즉시 자동순위 모달 (당근 공유링크/텍스트/경매글 모두 지원) -->
   <div id="pasteModal" class="hidden fixed inset-0 z-[2000] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3">
     <div class="bg-white rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-3 text-xs">
       <div class="flex items-center justify-between border-b pb-2">
-        <h3 class="text-sm font-extrabold">📋 제미나이 추천매물 / 당근 / 경매 글 복붙 → 즉시 자동순위 반영</h3>
-        <button onclick="closePasteModal()" class="font-bold text-slate-500">✕</button>
+        <h3 class="text-sm font-extrabold">📋 당근 공유/본문 · 경매글 복붙 → 지도·계산기·순위 즉시 반영</h3>
+        <button type="button" onclick="closePasteModal()" class="font-bold text-slate-500">✕</button>
       </div>
       <p class="text-[11px] text-slate-600 leading-relaxed">
-        제미나이가 정리해준 매물 블록이나 당근·경매 화면 텍스트를 <b>그대로 붙여넣고 [⚡ 즉시 자동순위 반영]</b>을 누르세요.<br/>
-        가격·면적·객실·주소·경매 입찰일·리스크 키워드를 자동 판독해 <b>100점 만점 점수와 순위</b>를 즉시 매깁니다.
+        당근부동산 공유 문구·매물 본문·URL 또는 경매 내역을 <b>그대로 붙여넣고 [⚡ 즉시 반영(지도·계산기·순위)]</b>를 누르세요.<br/>
+        주소·가격·대지면적·객실수·입찰일을 자동 추출해 <b>지도 핀 이동, 수익률 계산기 입력, 자동 점수·순위</b>를 한 번에 반영합니다.
       </p>
       <textarea id="rawPasteInput" rows="8" class="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-mono" placeholder="예시)
-우아동3가 전주역세권 4층 숙박시설 (2026타경250)
-주소: 전북 전주시 덕진구 우아동3가 748-55
-입찰일: 2026-12-28 / 가격: 6.21억 (1회 유찰 4.35억)
-대지 82.6평 / 연면적 181.5평 / 객실 20실 / 인수금 0원
-링크: https://m.richgo.ai/auctionMobile/C25FJJZC"></textarea>
-      <div class="flex items-center justify-between gap-2">
-        <button onclick="parseAndOpenForm()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">추출값 미리 확인 후 저장</button>
+인후동1가 350평 건물 매매 10억원
+위치: 전북특별자치도 전주시 덕진구 팽나무4길 17 (인후동1가)
+대지면적 107.5평 / 연면적 350평 / 방 32개 / 주차 10대
+https://realty.daangn.com/articles/4853834"></textarea>
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <button type="button" onclick="parseAndOpenForm()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">추출값 확인 후 저장</button>
         <div class="flex gap-2">
-          <button onclick="closePasteModal()" class="px-3.5 py-2 rounded-lg bg-slate-100 font-bold">취소</button>
-          <button onclick="instantPasteSave()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">⚡ 즉시 자동순위 반영</button>
+          <button type="button" onclick="closePasteModal()" class="px-3.5 py-2 rounded-lg bg-slate-100 font-bold">취소</button>
+          <button type="button" onclick="instantPasteSave()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">⚡ 즉시 반영(지도·계산기·순위)</button>
         </div>
       </div>
     </div>
@@ -161,15 +160,21 @@
   <div id="formModal" class="hidden fixed inset-0 z-[2000] bg-slate-900/75 flex items-center justify-center p-3">
     <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-2.5 text-xs">
       <div class="flex items-center justify-between border-b pb-2">
-        <h3 id="formTitle" class="text-sm font-extrabold">✏️ 매물 정보 수정 (저장 시 점수·순위 자동 재계산)</h3>
-        <button onclick="closeFormModal()" class="font-bold text-slate-500">✕</button>
+        <h3 id="formTitle" class="text-sm font-extrabold">✏️ 매물 정보 수정 (주소 입력 시 지도 좌표 자동 이동)</h3>
+        <button type="button" onclick="closeFormModal()" class="font-bold text-slate-500">✕</button>
       </div>
       <input type="hidden" id="i-id" />
       <div class="grid grid-cols-2 gap-2">
         <label class="col-span-2"><span class="font-bold">매물명 *</span><input id="i-title" class="mt-0.5 w-full px-2.5 py-1.5 border rounded-lg" /></label>
         <label><span class="font-bold">구분</span><select id="i-type" class="mt-0.5 w-full px-2 py-1.5 border rounded-lg"><option value="auction">경매</option><option value="urgent">당근/급매</option></select></label>
         <label><span class="font-bold">경매 입찰일 / 매물상태</span><input id="i-bidDate" placeholder="예: 2026-12-21 또는 즉시매매" class="mt-0.5 w-full px-2.5 py-1.5 border rounded-lg" /></label>
-        <label class="col-span-2"><span class="font-bold">정확 주소(지번/도로명) *</span><input id="i-addr" class="mt-0.5 w-full px-2.5 py-1.5 border rounded-lg" /></label>
+        <label class="col-span-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold">정확 주소(지번/도로명) *</span>
+            <button type="button" onclick="applyAddressToCoords(true)" class="text-[11px] text-sky-600 font-bold hover:underline">📍 주소로 지도좌표 맞추기</button>
+          </div>
+          <input id="i-addr" oninput="applyAddressToCoords(false)" class="mt-0.5 w-full px-2.5 py-1.5 border rounded-lg" placeholder="예: 전북 전주시 덕진구 우아동3가 748-55" />
+        </label>
         <label><span class="font-bold">현재가(억) *</span><input id="i-price" type="number" step="0.01" class="mt-0.5 w-full px-2.5 py-1.5 border rounded-lg" /></label>
         <label><span class="font-bold">주변 토지시세(만/평)</span><input id="i-mkt" type="number" class="mt-0.5 w-full px-2.5 py-1.5 border rounded-lg" /></label>
         <label><span class="font-bold">대지면적(평)</span><input id="i-land" type="number" step="0.1" class="mt-0.5 w-full px-2.5 py-1.5 border rounded-lg" /></label>
@@ -184,8 +189,8 @@
         <label class="col-span-2"><span class="font-bold text-indigo-700">서울 친구 의견</span><textarea id="i-friend" rows="2" class="mt-0.5 w-full px-2.5 py-1.5 border border-indigo-200 rounded-lg"></textarea></label>
       </div>
       <div class="flex justify-end gap-2 pt-2">
-        <button onclick="closeFormModal()" class="px-3.5 py-1.5 rounded-lg bg-slate-100 font-bold">취소</button>
-        <button onclick="saveForm()" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white font-extrabold">저장 및 순위 재산출</button>
+        <button type="button" onclick="closeFormModal()" class="px-3.5 py-1.5 rounded-lg bg-slate-100 font-bold">취소</button>
+        <button type="button" onclick="saveForm()" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white font-extrabold">저장 및 순위 재산출</button>
       </div>
     </div>
   </div>
@@ -195,7 +200,7 @@
     <div class="bg-slate-50 rounded-2xl max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="bg-slate-900 text-white px-5 py-3 flex items-center justify-between">
         <h3 class="text-sm font-extrabold">🖼️ 전체 매물 자동순위 · 입찰일 · 안전마진 한눈에 비교</h3>
-        <button onclick="closeGalleryModal()" class="px-3 py-1 rounded bg-slate-700 text-xs font-bold">닫기 ✕</button>
+        <button type="button" onclick="closeGalleryModal()" class="px-3 py-1 rounded bg-slate-700 text-xs font-bold">닫기 ✕</button>
       </div>
       <div id="galleryGrid" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
     </div>
@@ -204,31 +209,39 @@
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[3000] bg-slate-900 text-white px-4 py-2 rounded-full text-xs font-bold shadow-xl"></div>
 
   <script>
-    const KEY = 'jeonju_bunker_auto_v2';
+    const KEY = 'jeonju_bunker_v10_final';
 
-    const DONG_DB = {
-      '우아동3가': { mkt: 980, lat: 35.8492, lng: 127.1578 },
-      '우아동2가': { mkt: 950, lat: 35.8330, lng: 127.1685 },
-      '우아동':    { mkt: 950, lat: 35.8440, lng: 127.1600 },
-      '금암동':    { mkt: 850, lat: 35.8396, lng: 127.1315 },
-      '인후동1가': { mkt: 900, lat: 35.8395, lng: 127.1535 },
-      '인후동2가': { mkt: 850, lat: 35.8350, lng: 127.1500 },
-      '인후동':    { mkt: 880, lat: 35.8380, lng: 127.1520 },
-      '교동':      { mkt: 1200, lat: 35.8122, lng: 127.1558 },
-      '고사동':    { mkt: 1800, lat: 35.8186, lng: 127.1446 },
-      '전동':      { mkt: 1300, lat: 35.8155, lng: 127.1472 },
-      '풍남동':    { mkt: 1500, lat: 35.8142, lng: 127.1528 },
-      '경원동':    { mkt: 1350, lat: 35.8178, lng: 127.1485 },
-      '동서학동':  { mkt: 650, lat: 35.8095, lng: 127.1578 },
-      '서노송동':  { mkt: 850, lat: 35.8240, lng: 127.1482 },
-      '중화산동':  { mkt: 900, lat: 35.8165, lng: 127.1220 },
-      '효자동':    { mkt: 1050, lat: 35.8160, lng: 127.1075 },
-      '서신동':    { mkt: 950, lat: 35.8335, lng: 127.1165 },
-      '송천동':    { mkt: 850, lat: 35.8580, lng: 127.1220 },
-      '덕진동':    { mkt: 850, lat: 35.8445, lng: 127.1250 }
-    };
+    // 전주 동/도로명/거점 좌표 및 기준 토지 평단가 DB (구체 지번·도로명 우선 매칭)
+    const LOC_DB = [
+      { key: '팽나무4길 17', mkt: 900, lat: 35.8398, lng: 127.1536 },
+      { key: '도당산4길 58', mkt: 980, lat: 35.8492, lng: 127.1578 },
+      { key: '용산2길 22-10', mkt: 850, lat: 35.8364, lng: 127.1312 },
+      { key: '전주객사5길 73-9', mkt: 1800, lat: 35.8186, lng: 127.1446 },
+      { key: '우아동3가', mkt: 980, lat: 35.8492, lng: 127.1578 },
+      { key: '우아동2가', mkt: 950, lat: 35.8330, lng: 127.1685 },
+      { key: '우아동',    mkt: 950, lat: 35.8440, lng: 127.1600 },
+      { key: '금암동',    mkt: 850, lat: 35.8396, lng: 127.1315 },
+      { key: '인후동1가', mkt: 900, lat: 35.8395, lng: 127.1535 },
+      { key: '인후동2가', mkt: 850, lat: 35.8350, lng: 127.1500 },
+      { key: '인후동',    mkt: 880, lat: 35.8380, lng: 127.1520 },
+      { key: '교동',      mkt: 1200, lat: 35.8122, lng: 127.1558 },
+      { key: '고사동',    mkt: 1800, lat: 35.8186, lng: 127.1446 },
+      { key: '전동',      mkt: 1300, lat: 35.8155, lng: 127.1472 },
+      { key: '풍남동',    mkt: 1500, lat: 35.8142, lng: 127.1528 },
+      { key: '경원동',    mkt: 1350, lat: 35.8178, lng: 127.1485 },
+      { key: '동서학동',  mkt: 650, lat: 35.8095, lng: 127.1578 },
+      { key: '서노송동',  mkt: 850, lat: 35.8240, lng: 127.1482 },
+      { key: '중화산동',  mkt: 900, lat: 35.8165, lng: 127.1220 },
+      { key: '효자동',    mkt: 1050, lat: 35.8160, lng: 127.1075 },
+      { key: '서신동',    mkt: 950, lat: 35.8335, lng: 127.1165 },
+      { key: '송천동',    mkt: 850, lat: 35.8580, lng: 127.1220 },
+      { key: '덕진동',    mkt: 850, lat: 35.8445, lng: 127.1250 },
+      { key: '전주역',    mkt: 980, lat: 35.8498, lng: 127.1618 },
+      { key: '한옥마을',  mkt: 1350, lat: 35.8152, lng: 127.1525 },
+      { key: '객리단길',  mkt: 1750, lat: 35.8178, lng: 127.1430 },
+      { key: '종합경기장',mkt: 880, lat: 35.8390, lng: 127.1235 }
+    ];
 
-    // 전주 핵심상권 & 수요거점 마커 (지도에 상시 표시)
     const HUBS = [
       { name: '★ 전주 한옥마을 상권', lat: 35.8152, lng: 127.1525 },
       { name: '★ 객리단길·객사 상권', lat: 35.8180, lng: 127.1440 },
@@ -238,11 +251,12 @@
       { name: '★ 서부신시가지 상권', lat: 35.8165, lng: 127.1070 }
     ];
 
+    // 검증된 실매물 9건 (호텔드림·미확인 매물 제외)
     const DEFAULT_9 = [
       { id:'1', type:'auction', bidDate:'2026-11-30 (기일확인)', title:'우아동3가 4층 숙박시설 (2026타경250)', addr:'전북 전주시 덕진구 우아동3가 748-55 (도당산4길 58)', lat:35.8492, lng:127.1578, price:6.21, app:6.21, land:82.6, area:181.5, rooms:20, useType:'숙박시설 (여관)', mkt:980, url:'https://m.richgo.ai/auctionMobile/C25FJJZC', note:'전주역(KTX) 도보권 + 양면도로 접합. 말소기준(2007년) 이후 권리 전부 소멸, 인수금 0원 A급! 기존 숙박시설이라 용도변경 리스크 없음. 1회 유찰가(4.35억, 토지 평당 527만) 진입 시 정석.', friend:'', photos:[], manualRank:null },
       { id:'2', type:'auction', bidDate:'2026-12-21', title:'금암동 고속터미널·MICE권 구옥 숙박 (2026타경30100)', addr:'전북 전주시 덕진구 금암동 764-5', lat:35.8396, lng:127.1315, price:0.67, app:2.78, land:69.6, area:77.9, rooms:10, useType:'숙박시설 (도로 포함)', mkt:850, url:'https://m.richgo.ai/auctionMobile/C27ZFKQC', note:'고속터미널 도보권 + 옛 종합경기장 MICE 복합단지 수혜 상업땅이 토지 평당 96만 원 꼴(감정가 24%). 인수금 0원. 4회 유찰 사유(노후도·진입로) 임장 통과 시 수익률 압도적.', friend:'', photos:[], manualRank:null },
-      { id:'3', type:'urgent', bidDate:'즉시매매(당근)', title:'인후동1가 하얏트모텔 32실 급매 (당근 #4853834)', addr:'전북 전주시 덕진구 팽나무4길 17 (인후동1가)', lat:35.8395, lng:127.1535, price:10.0, app:13.0, land:107.5, area:349.7, rooms:32, useType:'숙박시설 (모텔)', mkt:900, url:'https://realty.daangn.com/articles/4853834', note:'외관 사진 6장 확인·대지 107.5평·연 350평·32실·주차 10대. 실당 3,125만 원 초급매. 8억 후반~9억 초반 네고 시 30실급 대형 벙커호텔 최적.', friend:'', photos:[], manualRank:null },
-      { id:'4', type:'urgent', bidDate:'즉시직거래(당근)', title:'금암동 터미널권 직거래 2층 여관 (당근 #4362406)', addr:'전북 전주시 덕진구 용산2길 22-10 (금암동 700-8)', lat:35.8365, lng:127.1310, price:3.8, app:4.2, land:57.4, area:48.4, rooms:11, useType:'숙박시설/근린 (2층 여관)', mkt:850, url:'https://realty.daangn.com/articles/4362406', note:'사진 3장·정확 지번 확인. 대지 57.4평·연 48.4평·방 11개. 소자본 무인 벙커호텔 파일럿 모델 테스트용. 건축물대장 주용도 선확인.', friend:'', photos:[], manualRank:null },
+      { id:'3', type:'urgent', bidDate:'즉시매매(당근)', title:'인후동1가 하얏트모텔 32실 급매 (당근 #4853834)', addr:'전북 전주시 덕진구 팽나무4길 17 (인후동1가)', lat:35.8398, lng:127.1536, price:10.0, app:13.0, land:107.5, area:349.7, rooms:32, useType:'숙박시설 (모텔)', mkt:900, url:'https://realty.daangn.com/articles/4853834', note:'외관 사진 6장 확인·대지 107.5평·연 350평·32실·주차 10대. 실당 3,125만 원 초급매. 8억 후반~9억 초반 네고 시 30실급 대형 벙커호텔 최적.', friend:'', photos:[], manualRank:null },
+      { id:'4', type:'urgent', bidDate:'즉시직거래(당근)', title:'금암동 터미널권 직거래 2층 여관 (당근 #4362406)', addr:'전북 전주시 덕진구 용산2길 22-10 (금암동 700-8)', lat:35.8364, lng:127.1312, price:3.8, app:4.2, land:57.4, area:48.4, rooms:11, useType:'숙박시설/근린 (2층 여관)', mkt:850, url:'https://realty.daangn.com/articles/4362406', note:'사진 3장·정확 지번 확인. 대지 57.4평·연 48.4평·방 11개. 소자본 무인 벙커호텔 파일럿 모델 테스트용. 건축물대장 주용도 선확인.', friend:'', photos:[], manualRank:null },
       { id:'5', type:'auction', bidDate:'2026-12-07 (유찰대기)', title:'교동 한옥마을 전주향교 인근 게하 (2026타경30544)', addr:'전북 전주시 완산구 교동 177-1', lat:35.8122, lng:127.1558, price:3.86, app:3.86, land:45.0, area:40.0, rooms:6, useType:'단독주택 (현황 게스트하우스)', mkt:1200, url:'https://m.richgo.ai/auction/hub/region/%EC%A0%84%EB%B6%81/%EC%A0%84%EC%A3%BC%EC%8B%9C%20%EC%99%84%EC%82%B0%EA%B5%AC/%EB%8B%A8%EB%8F%85%EC%A3%BC%ED%83%9D', note:'한옥권 1순위. 전주향교·전주천변 실제 게스트하우스 자리. 신건(3.86억) 패스 후 1회 유찰(2.70억) 대기 및 한옥마을 지구단위계획 외관 규제 확인.', friend:'', photos:[], manualRank:null },
       { id:'6', type:'urgent', bidDate:'즉시매매(당근)', title:'고사동 객리단길 메가박스 옆 코너 건물 (당근 #4740647)', addr:'전북 전주시 완산구 전주객사5길 73-9 (고사동)', lat:35.8186, lng:127.1446, price:6.5, app:7.5, land:24.0, area:23.8, rooms:6, useType:'제2종 근린생활시설', mkt:1800, url:'https://realty.daangn.com/articles/4740647', note:'한옥마을 도보 7분 + 객리단길 코너 입지 우수. 단 연 23.8평 소형·2종근생(용도변경 필요)·주차불가 주의. 5억 중후반 네고 조건부.', friend:'', photos:[], manualRank:null },
       { id:'7', type:'auction', bidDate:'2026-12-07 (보류)', title:'[보류] 우아동2가 아중지구 5층 숙박 (2026타경352)', addr:'전북 전주시 덕진구 우아동2가 925-9', lat:35.8330, lng:127.1685, price:9.11, app:9.11, land:81.6, area:301.7, rooms:28, useType:'숙박시설 (현황 아중안마)', mkt:950, url:'https://m.richgo.ai/auctionMobile/C61FFDOC', note:'연 302평 대형·승강기 보유이나 무단증축 위반건축물 등재로 대출(LTV)·영업승계 리스크! 2회 유찰(4.5억대) 이후만 재검토.', friend:'', photos:[], manualRank:null },
@@ -251,6 +265,41 @@
     ];
 
     let items = [], selId = '1', filter = 'all', showHubs = true, map, layer, hubsLayer, tile;
+
+    function resolveCoords(text, seedId = '') {
+      for (const loc of LOC_DB) {
+        if (text && text.includes(loc.key)) {
+          const hash = [...(seedId || text)].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+          const dLat = loc.key.includes(' ') ? 0 : ((hash % 7) - 3) * 0.0005;
+          const dLng = loc.key.includes(' ') ? 0 : (((hash >> 2) % 7) - 3) * 0.0007;
+          return {
+            lat: Number((loc.lat + dLat).toFixed(5)),
+            lng: Number((loc.lng + dLng).toFixed(5)),
+            mkt: loc.mkt,
+            matched: true
+          };
+        }
+      }
+      return { lat: 35.8295, lng: 127.1470, mkt: 950, matched: false };
+    }
+
+    function applyAddressToCoords(shouldPan = false) {
+      const addr = document.getElementById('i-addr').value;
+      const title = document.getElementById('i-title').value;
+      const id = document.getElementById('i-id').value;
+      const res = resolveCoords(`${title} ${addr}`, id || addr);
+      if (res.matched) {
+        document.getElementById('i-lat').value = res.lat;
+        document.getElementById('i-lng').value = res.lng;
+        if (!document.getElementById('i-mkt').value) document.getElementById('i-mkt').value = res.mkt;
+        if (shouldPan && map) {
+          map.setView([res.lat, res.lng], 15);
+          toast(`📍 주소 좌표(${res.lat}, ${res.lng}) 이동 완료`);
+        }
+      } else if (shouldPan) {
+        toast('⚠️ 전주 동/도로명 키워드를 찾지 못해 좌표를 직접 확인해 주세요.');
+      }
+    }
 
     function evaluateScore(p) {
       const fullText = `${p.title} ${p.addr} ${p.bidDate || ''} ${p.useType || ''} ${p.note || ''}`;
@@ -386,7 +435,7 @@
             if (file) { addPhotoFileToSelected(file); e.preventDefault(); return; }
           }
         }
-        if (pastedText && /(전북|전주시|타경|매매|억|평|대지|숙박|모텔)/.test(pastedText)) {
+        if (pastedText && /(전북|전주시|타경|매매|억|평|대지|숙박|모텔|daangn)/.test(pastedText)) {
           document.getElementById('rawPasteInput').value = pastedText;
           openPasteModal();
         }
@@ -403,7 +452,7 @@
       document.getElementById('m-sat').className = m==='sat' ? 'px-2.5 py-1 rounded-lg bg-slate-900 text-white' : 'px-2.5 py-1 rounded-lg text-slate-600';
     }
 
-    function resetView() { map.flyTo([35.8295, 127.1470], 13, { duration:0.5 }); }
+    function resetView() { if (map) map.setView([35.8295, 127.1470], 13); }
 
     function toggleHubs() {
       showHubs = !showHubs;
@@ -444,11 +493,15 @@
       render();
     }
 
-    function sel() { return items.find(x => x.id === selId) || items[0] || null; }
-    function pick(id, fly=false) {
-      selId = id;
+    function sel() { return items.find(x => String(x.id) === String(selId)) || items[0] || null; }
+
+    function pick(id, shouldMoveMap = false) {
+      selId = String(id);
       const p = sel();
-      if (p && fly) map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), 15), { duration:0.4 });
+      if (p && shouldMoveMap && map && typeof p.lat === 'number' && typeof p.lng === 'number' && !isNaN(p.lat) && !isNaN(p.lng)) {
+        const targetZoom = Math.max(map.getZoom() || 14, 15);
+        map.setView([p.lat, p.lng], targetZoom, { animate: true });
+      }
       setTab('detail');
       render();
     }
@@ -464,15 +517,20 @@
       layer.clearLayers();
       filtered().forEach(p => {
         const ev = p._eval;
+        const isAct = String(p.id) === String(selId);
         const cls = ev.isWarn ? 'pin-warn' : (p.rank <= 3 ? 'pin-top' : (p.type==='auction' ? 'pin-auction' : 'pin-urgent'));
         const dateTag = p.type === 'auction' && p.bidDate ? ` · ${p.bidDate.split(' ')[0]}` : '';
         const icon = L.divIcon({
           className:'',
-          html:`<div class="pin ${cls} ${p.id===selId?'active':''}">${p.rank}위 ${p.price}억${dateTag}</div>`,
-          iconSize:[130,26], iconAnchor:[65,26]
+          html:`<div class="pin ${cls} ${isAct?'active':''}">${p.rank}위 ${p.price}억${dateTag}</div>`,
+          iconSize:[136,28], iconAnchor:[68,28]
         });
-        L.marker([p.lat, p.lng], { icon, zIndexOffset: p.id===selId ? 1000 : (200 - p.rank) })
-          .on('click', () => pick(p.id, true)).addTo(layer);
+        const marker = L.marker([p.lat, p.lng], { icon, zIndexOffset: isAct ? 1500 : (500 - p.rank) });
+        marker.on('click', (evObj) => {
+          if (evObj && L.DomEvent) L.DomEvent.stopPropagation(evObj);
+          pick(p.id, true);
+        });
+        marker.addTo(layer);
       });
       renderHubs();
 
@@ -499,6 +557,8 @@
       const naver = `https://map.naver.com/p/search/${encodeURIComponent(p.addr.replace(/\(.*?\)/g,'').trim())}`;
       const photos = Array.isArray(p.photos) ? p.photos : [];
       const barPct = (p.mkt > 0 && ev.lp > 0) ? Math.min(100, Math.max(8, Math.round((ev.lp / p.mkt) * 100))) : 50;
+      const safeTitle = String(p.title || '').replace(/'/g, '').replace(/"/g, '');
+      const roomsVal = Number(p.rooms) || 20;
 
       box.innerHTML = `
         <div class="flex items-start justify-between gap-2">
@@ -512,12 +572,12 @@
             <div class="text-xs text-slate-600 mt-0.5">📍 ${p.addr}</div>
           </div>
           <div class="flex gap-1 shrink-0 text-[11px]">
-            <button onclick="openFormModal('${p.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-bold">수정</button>
-            <button onclick="delItem('${p.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold">삭제</button>
+            <button type="button" onclick="pick('${p.id}', true)" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold">핀이동</button>
+            <button type="button" onclick="openFormModal('${p.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-bold">수정</button>
+            <button type="button" onclick="delItem('${p.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold">삭제</button>
           </div>
         </div>
 
-        <!-- 자동순위 점수 산출 내역 -->
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[11px] space-y-1.5">
           <div class="flex items-center justify-between font-extrabold text-slate-800">
             <span>📊 자동 순위 채점표 (총 ${ev.total} / 100점)</span>
@@ -539,7 +599,6 @@
           <a href="${p.url}" target="_blank" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold">🔗 원본 매물 ↗</a>
         </div>
 
-        <!-- 사진 등록·갤러리 -->
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
           <div class="flex items-center justify-between text-[11px]">
             <span class="font-extrabold text-slate-800">📷 현장·외관 사진 (${photos.length}장)</span>
@@ -548,7 +607,7 @@
                 파일/Ctrl+V 추가
                 <input type="file" accept="image/*" multiple onchange="onPhotoInput(event)" class="hidden" />
               </label>
-              <button onclick="addPhotoUrl()" class="text-sky-600 font-bold hover:underline">+ URL</button>
+              <button type="button" onclick="addPhotoUrl()" class="text-sky-600 font-bold hover:underline">+ URL</button>
             </div>
           </div>
           ${photos.length ? `
@@ -556,12 +615,11 @@
               ${photos.map((src, idx) => `
                 <div class="relative group aspect-[4/3] rounded-lg overflow-hidden border bg-white">
                   <img src="${src}" class="w-full h-full object-cover cursor-pointer" onclick="window.open('${src}','_blank')" />
-                  <button onclick="delPhoto(${idx})" class="absolute top-1 right-1 bg-slate-900/80 text-white text-[10px] px-1 rounded opacity-0 group-hover:opacity-100">✕</button>
+                  <button type="button" onclick="delPhoto(${idx})" class="absolute top-1 right-1 bg-slate-900/80 text-white text-[10px] px-1 rounded opacity-0 group-hover:opacity-100">✕</button>
                 </div>`).join('')}
             </div>` : `<div class="text-[11px] text-slate-400">캡처 후 Ctrl+V 또는 [파일 추가]로 외관 사진을 등록하세요.</div>`}
         </div>
 
-        <!-- 가격 & 주변 시세 비교 -->
         <div class="bg-slate-900 text-white rounded-xl p-3 space-y-2 text-xs">
           <div class="flex items-center justify-between">
             <span>현재가: <b class="text-emerald-300 text-sm">${p.price}억</b> <span class="text-[11px] text-slate-400">(기준 ${p.app||p.price}억)</span></span>
@@ -577,19 +635,17 @@
             </div>
           </div>
           <div class="grid grid-cols-3 gap-1 pt-1 text-[11px]">
-            <button onclick="toCalc(${p.price},${p.rooms||20},'${p.title.replace(/'/g,'')} 현재가')" class="py-1 rounded bg-white/15 hover:bg-white/25 font-bold">현재가 ${p.price}억 반영</button>
-            <button onclick="toCalc(${(p.price*0.7).toFixed(2)},${p.rooms||20},'${p.title.replace(/'/g,'')} -30%')" class="py-1 rounded bg-white/15 hover:bg-white/25 font-bold">1회유찰 ${(p.price*0.7).toFixed(2)}억</button>
-            <button onclick="toCalc(${(p.price*0.49).toFixed(2)},${p.rooms||20},'${p.title.replace(/'/g,'')} -51%')" class="py-1 rounded bg-white/15 hover:bg-white/25 font-bold">2회유찰 ${(p.price*0.49).toFixed(2)}억</button>
+            <button type="button" onclick="toCalc(${Number(p.price)},${roomsVal},'${safeTitle} 현재가', true)" class="py-1.5 rounded bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 font-extrabold">현재가 ${p.price}억 계산기</button>
+            <button type="button" onclick="toCalc(${Number((p.price*0.7).toFixed(2))},${roomsVal},'${safeTitle} 1회유찰', true)" class="py-1.5 rounded bg-white/15 hover:bg-white/25 font-bold">1회유찰 ${(p.price*0.7).toFixed(2)}억</button>
+            <button type="button" onclick="toCalc(${Number((p.price*0.49).toFixed(2))},${roomsVal},'${safeTitle} 2회유찰', true)" class="py-1.5 rounded bg-white/15 hover:bg-white/25 font-bold">2회유찰 ${(p.price*0.49).toFixed(2)}억</button>
           </div>
         </div>
 
-        <!-- 전문가 코멘트 -->
         <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs">
           <div class="font-extrabold text-amber-900 mb-0.5">💡 투자·법률 전문가 코멘트</div>
           <p class="text-slate-800 leading-relaxed whitespace-pre-line">${p.note || '-'}</p>
         </div>
 
-        <!-- 서울 친구 의견 -->
         <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5 text-xs">
           <div class="font-extrabold text-indigo-900 mb-1">🤝 서울 친구 의견 (입력 시 자동저장)</div>
           <textarea rows="2" oninput="editFriend('${p.id}', this.value)" class="w-full p-2 bg-white border border-indigo-200 rounded-lg text-xs" placeholder="서울 친구 의견 입력...">${p.friend || ''}</textarea>
@@ -601,8 +657,9 @@
       const box = document.getElementById('p-list');
       box.innerHTML = filtered().map(p => {
         const ev = p._eval;
+        const safeTitle = String(p.title || '').replace(/'/g, '').replace(/"/g, '');
         return `
-          <div onclick="pick('${p.id}', true)" class="p-2.5 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${p.id===selId?'border-slate-900 bg-slate-50 shadow-sm':'border-slate-200 hover:bg-slate-50'}">
+          <div onclick="pick('${p.id}', true)" class="p-2.5 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${String(p.id)===String(selId)?'border-slate-900 bg-slate-50 shadow-sm':'border-slate-200 hover:bg-slate-50'}">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${ev.isWarn?'bg-slate-200 text-slate-700':'bg-rose-600 text-white'}">${p.rank}위 · ${ev.total}점</span>
@@ -612,9 +669,9 @@
               <div class="text-xs font-extrabold text-slate-900 truncate mt-0.5">${p.title}</div>
               <div class="text-[11px] text-slate-500 truncate">${p.addr}</div>
             </div>
-            <div class="text-right shrink-0">
+            <div class="text-right shrink-0 space-y-1">
               <div class="text-sm font-extrabold">${p.price}억</div>
-              <div class="text-[10px] text-slate-500">${ev.lp?ev.lp.toLocaleString()+'만/평':''}</div>
+              <button type="button" onclick="event.stopPropagation(); toCalc(${Number(p.price)},${Number(p.rooms)||20},'${safeTitle}', true)" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold hover:bg-emerald-200">계산기</button>
             </div>
           </div>`;
       }).join('');
@@ -628,11 +685,17 @@
       document.getElementById('t-list').className = !d ? 'flex-1 py-2.5 bg-white border-b-2 border-slate-900' : 'flex-1 py-2.5 text-slate-500';
     }
 
-    function toCalc(price, rooms, lbl) {
-      document.getElementById('c-buy').value = price;
-      document.getElementById('c-rooms').value = rooms;
-      document.getElementById('calcLabel').textContent = lbl;
+    function toCalc(price, rooms, lbl, shouldScroll = false) {
+      const pNum = parseFloat(price);
+      const rNum = parseInt(rooms, 10);
+      if (!isNaN(pNum) && pNum > 0) document.getElementById('c-buy').value = pNum;
+      if (!isNaN(rNum) && rNum > 0) document.getElementById('c-rooms').value = rNum;
+      document.getElementById('calcLabel').textContent = `${lbl} (${pNum}억 / ${rNum || 20}실)`;
       calc();
+      if (shouldScroll && window.innerWidth < 1024) {
+        document.getElementById('calcBox')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      toast(`💰 계산기에 [${lbl}] 반영 완료!`);
     }
 
     function calc() {
@@ -668,32 +731,39 @@
     }
 
     function editFriend(id, val) {
-      const p = items.find(x => x.id === id);
+      const p = items.find(x => String(x.id) === String(id));
       if (p) { p.friend = val; save(); }
     }
 
     function delItem(id) {
       if (!confirm('이 매물을 삭제할까요? (남은 매물 순위가 자동 재조정됩니다)')) return;
-      items = items.filter(x => x.id !== id);
+      items = items.filter(x => String(x.id) !== String(id));
       recomputeRanks();
-      if (selId === id) selId = items[0]?.id || null;
+      if (String(selId) === String(id)) selId = items[0]?.id || null;
       save(); render(); toast('삭제 및 순위 재조정 완료');
     }
 
+    // 당근 공유문구·본문·경매글 통합 파서
     function extractFromRawText(txt) {
+      const id = 'm_' + Date.now();
       const urlMatch = txt.match(/https?:\/\/[^\s)]+/);
-      const addrMatch = txt.match(/(?:전북[^\n]+?(?:\d+-\d+|\d+길\s*\d+(?:-\d+)?)|[가-힣]+동\d*가?\s*(?:\d+-\d+|\d+길\s*\d+(?:-\d+)?|[가-힣0-9-]+))/);
-      const addr = addrMatch ? addrMatch[0].trim() : '전북 전주시 (상세주소 확인)';
 
-      // 경매 입찰일 추출 (2026-12-28, 2026.12.28, 12월 28일 등)
+      // 당근 공유문구나 본문에서 주소·위치 추출 (전북/전주시 포함 또는 동+지번/도로명)
+      const addrMatch =
+        txt.match(/(?:위치|주소)\s*[:：]?\s*(전북[^\n]+?(?:\d+-\d+|\d+길\s*\d+(?:-\d+)?|[가-힣0-9-]+(?:\s*\([^)]+\))?))/) ||
+        txt.match(/(전북특별자치도\s*전주시\s*[가-힣구동0-9\s-]+?(?:\d+-\d+|\d+길\s*\d+(?:-\d+)?))/) ||
+        txt.match(/(?:전북\s*전주시\s*[가-힣구동0-9\s-]+?(?:\d+-\d+|\d+길\s*\d+(?:-\d+)?))/) ||
+        txt.match(/([가-힣]+동\d*가?\s*(?:\d+-\d+|\d+길\s*\d+(?:-\d+)?))/);
+
+      let addr = addrMatch ? (addrMatch[1] || addrMatch[0]).trim() : '전북 전주시 (상세주소 확인)';
+      if (!addr.startsWith('전북')) addr = '전북 전주시 ' + addr;
+
       const dateMatch = txt.match(/(?:입찰일|매각기일|기일)\s*[:：]?\s*([0-9]{4}[.\-/][0-9]{1,2}[.\-/][0-9]{1,2}(?:\s*\([^)]+\))?|[0-9]{1,2}월\s*[0-9]{1,2}일)/)
         || txt.match(/\b(202[6-9][.\-/][0-9]{1,2}[.\-/][0-9]{1,2})\b/);
 
-      let matchedDong = { mkt: 950, lat: 35.8295 + (Math.random()-0.5)*0.01, lng: 127.1470 + (Math.random()-0.5)*0.01 };
-      for (const [k, v] of Object.entries(DONG_DB)) {
-        if ((addr + ' ' + txt).includes(k)) { matchedDong = v; break; }
-      }
+      const coords = resolveCoords(`${addr} ${txt}`, id);
 
+      // 가격 추출 (억 / 만원 / 억원)
       let price = 0, app = 0;
       const eokMatches = [...txt.matchAll(/(\d+(?:\.\d+)?)\s*억/g)].map(m => parseFloat(m[1]));
       if (eokMatches.length >= 2 && /유찰|최저/.test(txt)) {
@@ -707,39 +777,41 @@
         if (manMatch) { price = Number((parseFloat(manMatch[1].replace(/,/g,'')) / 10000).toFixed(2)); app = price; }
       }
 
+      // 면적 추출 (대지면적·연면적·㎡ 환산)
       let land = 0, area = 0;
-      const landPy = txt.match(/대지[^\d]*(\d+(?:\.\d+)?)\s*평/);
-      const landM2 = txt.match(/대지[^\d]*(\d+(?:\.\d+)?)\s*㎡/);
+      const landPy = txt.match(/대지(?:면적)?[^\d]*(\d+(?:\.\d+)?)\s*평/);
+      const landM2 = txt.match(/대지(?:면적)?[^\d]*(\d+(?:\.\d+)?)\s*㎡/);
       if (landPy) land = parseFloat(landPy[1]);
       else if (landM2) land = Number((parseFloat(landM2[1]) * 0.3025).toFixed(1));
 
-      const areaPy = txt.match(/연면적[^\d]*(\d+(?:\.\d+)?)\s*평/) || txt.match(/(\d+(?:\.\d+)?)\s*평/);
+      const areaPy = txt.match(/연면적[^\d]*(\d+(?:\.\d+)?)\s*평/) || txt.match(/(?:건물|전체)?\s*(\d+(?:\.\d+)?)\s*평/);
       const areaM2 = txt.match(/연면적[^\d]*(\d+(?:\.\d+)?)\s*㎡/);
       if (areaPy) area = parseFloat(areaPy[1]);
       else if (areaM2) area = Number((parseFloat(areaM2[1]) * 0.3025).toFixed(1));
       if (!land && area) land = Number((area * 0.45).toFixed(1));
 
       const roomMatch = txt.match(/(?:방|객실|실)\s*(\d+)\s*(?:개|실)?/);
-      const rooms = roomMatch ? parseInt(roomMatch[1]) : 0;
+      const rooms = roomMatch ? parseInt(roomMatch[1], 10) : 0;
       const type = /(타경|경매|리치고|유찰|입찰)/.test(txt) ? 'auction' : 'urgent';
       const useMatch = txt.match(/(?:용도|건축물\s*용도)\s*[:：]?\s*([^\n/]+)/);
-      const firstLine = txt.split('\n').map(s=>s.trim()).filter(Boolean)[0]?.slice(0, 48) || '복붙 신규 매물';
+      const lines = txt.split('\n').map(s=>s.trim()).filter(Boolean);
+      const firstLine = (lines[0] || '복붙 신규 매물').replace(/^https?:\/\/\S+/, '').trim().slice(0, 48) || '복붙 신규 매물';
 
       return {
-        id: 'm_' + Date.now(),
+        id,
         type,
-        bidDate: dateMatch ? dateMatch[1].trim() : (type === 'auction' ? '입찰일 확인필요' : '즉시매매'),
+        bidDate: dateMatch ? dateMatch[1].trim() : (type === 'auction' ? '입찰일 확인필요' : '즉시매매(당근)'),
         title: firstLine,
         addr,
-        lat: matchedDong.lat,
-        lng: matchedDong.lng,
+        lat: coords.lat,
+        lng: coords.lng,
         price: price || 5.0,
         app: app || price || 5.0,
         land,
         area,
         rooms,
         useType: useMatch ? useMatch[1].trim() : (/숙박|모텔|여관|게하/.test(txt) ? '숙박시설' : '확인필요'),
-        mkt: matchedDong.mkt,
+        mkt: coords.mkt,
         url: urlMatch ? urlMatch[0] : '#',
         note: txt,
         friend: '',
@@ -751,6 +823,7 @@
     function openPasteModal() { document.getElementById('pasteModal').classList.remove('hidden'); }
     function closePasteModal() { document.getElementById('pasteModal').classList.add('hidden'); }
 
+    // 복붙 시: ① 매물 추가 → ② 자동순위 산출 → ③ 지도 핀 이동 → ④ 계산기 즉시 반영
     function instantPasteSave() {
       const txt = document.getElementById('rawPasteInput').value.trim();
       if (!txt) { alert('붙여넣을 매물 내용을 입력해 주세요.'); return; }
@@ -758,9 +831,12 @@
       items.push(obj);
       selId = obj.id;
       document.getElementById('rawPasteInput').value = '';
-      save(); closePasteModal(); render();
-      const added = items.find(x => x.id === obj.id);
-      toast(`⚡ 자동 ${added.rank}위 (${added._eval.total}점)로 즉시 반영되었습니다!`);
+      save();
+      closePasteModal();
+      pick(obj.id, true);
+      toCalc(obj.price, obj.rooms || 20, obj.title, false);
+      const added = items.find(x => String(x.id) === String(obj.id));
+      toast(`⚡ ${added.rank}위(${added._eval.total}점) 반영 · 지도 이동 · 계산기 입력 완료!`);
     }
 
     function parseAndOpenForm() {
@@ -773,8 +849,8 @@
 
     function openFormModal(id=null, pre=null) {
       document.getElementById('i-id').value = id || '';
-      document.getElementById('formTitle').textContent = id ? '✏️ 매물 수정 (자동순위 재계산)' : '➕ 새 매물 등록';
-      const p = id ? items.find(x => x.id === id) : (pre || {});
+      document.getElementById('formTitle').textContent = id ? '✏️ 매물 수정 (주소 입력 시 지도 좌표 자동 이동)' : '➕ 새 매물 등록';
+      const p = id ? items.find(x => String(x.id) === String(id)) : (pre || {});
       document.getElementById('i-title').value = p.title || '';
       document.getElementById('i-type').value = p.type || 'urgent';
       document.getElementById('i-bidDate').value = p.bidDate || '';
@@ -786,8 +862,8 @@
       document.getElementById('i-area').value = p.area || '';
       document.getElementById('i-rooms').value = p.rooms || '';
       document.getElementById('i-use').value = p.useType || '';
-      document.getElementById('i-lat').value = p.lat || map.getCenter().lat.toFixed(4);
-      document.getElementById('i-lng').value = p.lng || map.getCenter().lng.toFixed(4);
+      document.getElementById('i-lat').value = p.lat || map.getCenter().lat.toFixed(5);
+      document.getElementById('i-lng').value = p.lng || map.getCenter().lng.toFixed(5);
       document.getElementById('i-url').value = p.url || '';
       document.getElementById('i-note').value = p.note || '';
       document.getElementById('i-friend').value = p.friend || '';
@@ -803,22 +879,28 @@
       const price = parseFloat(document.getElementById('i-price').value);
       if (!title || !addr || isNaN(price)) { alert('매물명, 정확 주소, 가격(억)은 필수입니다.'); return; }
 
-      const prev = id ? items.find(x => x.id === id) : null;
+      const prev = id ? items.find(x => String(x.id) === String(id)) : null;
       const mr = document.getElementById('i-manualRank').value.trim();
+      let lat = parseFloat(document.getElementById('i-lat').value);
+      let lng = parseFloat(document.getElementById('i-lng').value);
+      if (isNaN(lat) || isNaN(lng)) {
+        const c = resolveCoords(`${title} ${addr}`, id || addr);
+        lat = c.lat; lng = c.lng;
+      }
+
       const obj = {
         id: id || ('m_' + Date.now()),
         type: document.getElementById('i-type').value,
         bidDate: document.getElementById('i-bidDate').value.trim(),
-        manualRank: mr ? parseInt(mr) : null,
+        manualRank: mr ? parseInt(mr, 10) : null,
         title, addr, price,
         app: prev?.app || price,
         land: parseFloat(document.getElementById('i-land').value) || 0,
         area: parseFloat(document.getElementById('i-area').value) || 0,
-        rooms: parseInt(document.getElementById('i-rooms').value) || 0,
+        rooms: parseInt(document.getElementById('i-rooms').value, 10) || 0,
         useType: document.getElementById('i-use').value.trim(),
         mkt: parseFloat(document.getElementById('i-mkt').value) || 950,
-        lat: parseFloat(document.getElementById('i-lat').value) || 35.824,
-        lng: parseFloat(document.getElementById('i-lng').value) || 127.148,
+        lat, lng,
         url: document.getElementById('i-url').value.trim() || '#',
         note: document.getElementById('i-note').value.trim(),
         friend: document.getElementById('i-friend').value.trim(),
@@ -826,15 +908,18 @@
       };
 
       if (id) {
-        const idx = items.findIndex(x => x.id === id);
+        const idx = items.findIndex(x => String(x.id) === String(id));
         if (idx >= 0) items[idx] = obj;
       } else {
         items.push(obj);
       }
       selId = obj.id;
-      save(); closeFormModal(); render();
-      const updated = items.find(x => x.id === obj.id);
-      toast(`✅ 자동 ${updated.rank}위 (${updated._eval.total}점) 반영 완료!`);
+      save();
+      closeFormModal();
+      pick(obj.id, true);
+      toCalc(obj.price, obj.rooms || 20, obj.title, false);
+      const updated = items.find(x => String(x.id) === String(obj.id));
+      toast(`✅ ${updated.rank}위(${updated._eval.total}점) 반영 · 지도 이동 · 계산기 입력 완료!`);
     }
 
     function addPhotoFileToSelected(file) {
@@ -889,7 +974,7 @@
             </div>
             <div class="flex items-center justify-between pt-2 border-t text-[11px]">
               <a href="${p.url}" target="_blank" class="text-sky-600 font-bold hover:underline">원본 보기 ↗</a>
-              <button onclick="closeGalleryModal(); pick('${p.id}', true)" class="font-bold text-slate-900 hover:underline">상세 보기 →</button>
+              <button type="button" onclick="closeGalleryModal(); pick('${p.id}', true)" class="font-bold text-slate-900 hover:underline">상세 보기 →</button>
             </div>
           </div>`;
       }).join('');
@@ -907,7 +992,8 @@
     function toast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg; el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 2600);
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.classList.add('hidden'), 2600);
     }
 
     load(); initMap(); calc(); render();
