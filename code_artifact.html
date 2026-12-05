@@ -1,0 +1,3146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전주 벙커호텔 경매·급매 투자 대시보드</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet 1.9.4 CDN -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Pretendard & Inter Fonts -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Pretendard', 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* 지도 컨테이너 */
+    #map { width: 100%; height: 100%; z-index: 1; background: #f8fafc; }
+    #map.picking-coords { cursor: crosshair !important; }
+    #miniSatMap { width: 100%; height: 100%; z-index: 1; background: #0f172a; }
+
+    /* 좌측 하단 플로팅 매물 요약 카드 (명시적 고대비 다크 배경) */
+    #mapFloatingInfo {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border: 1px solid rgba(255, 255, 255, 0.24) !important;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.48) !important;
+      opacity: 1 !important;
+    }
+
+    /* 매물 말풍선 마커 */
+    .prop-pin-wrapper { background: transparent; border: none; }
+    .prop-bubble {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 11px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.36);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      cursor: pointer;
+      transform: translate(-50%, -100%);
+      margin-top: -7px;
+    }
+    .prop-bubble::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -7px;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+    }
+    .prop-bubble.auction { background: #e11d48; }
+    .prop-bubble.auction::after { border-top: 7px solid #e11d48; }
+    .prop-bubble.urgent { background: #ea580c; }
+    .prop-bubble.urgent::after { border-top: 7px solid #ea580c; }
+    .prop-bubble.urgent.approx { border-style: dashed; border-color: #fef08a; }
+    .prop-bubble:hover,
+    .prop-bubble.selected {
+      transform: translate(-50%, -100%) scale(1.14);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.5);
+      border-color: #fde047;
+      border-style: solid;
+    }
+
+    /* 주요 수요거점 마커 */
+    .hub-pin-wrapper { background: transparent; border: none; }
+    .hub-pin-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+    }
+    .hub-dot {
+      width: 17px;
+      height: 17px;
+      border-radius: 9999px;
+      background: #0f172a;
+      border: 2px solid #f59e0b;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fbbf24;
+      font-size: 9px;
+      line-height: 1;
+      transition: transform 0.15s ease;
+    }
+    .hub-pin-box:hover .hub-dot { transform: scale(1.22); background: #1e293b; }
+    .hub-label {
+      position: absolute;
+      background: #0f172a;
+      color: #fef3c7;
+      border: 1px solid rgba(251, 191, 36, 0.85);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.35);
+    }
+    .hub-label.pos-top-right { bottom: 14px; left: 12px; }
+    .hub-label.pos-left { right: 16px; top: 50%; transform: translateY(-50%); }
+    .hub-label.pos-bottom-left { top: 14px; right: 11px; }
+    .hub-label.pos-bottom-right { top: 14px; left: 11px; }
+    .hub-label.pos-top { bottom: 16px; left: 50%; transform: translateX(-50%); }
+
+    /* 자체 벡터 권역도 라벨 */
+    .vec-label-wrapper { background: transparent; border: none; pointer-events: none; }
+    .vec-dong-label {
+      transform: translate(-50%, -50%);
+      font-size: 11px;
+      font-weight: 800;
+      color: #475569;
+      text-shadow: 0 0 4px #f8fafc, 0 0 4px #f8fafc;
+      white-space: nowrap;
+      letter-spacing: 0.04em;
+    }
+    .vec-gu-label {
+      transform: translate(-50%, -50%);
+      font-size: 15px;
+      font-weight: 900;
+      color: rgba(100, 116, 139, 0.3);
+      letter-spacing: 0.25em;
+      white-space: nowrap;
+    }
+    .vec-road-badge {
+      transform: translate(-50%, -50%);
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .vec-river-label {
+      transform: translate(-50%, -50%);
+      color: #0284c7;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-shadow: 0 0 4px #ffffff, 0 0 4px #ffffff;
+      white-space: nowrap;
+    }
+    .vec-rail-badge {
+      transform: translate(-50%, -50%);
+      background: #1e293b;
+      color: #38bdf8;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    /* 레인지 슬라이더 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"]:focus::-webkit-slider-thumb { background: #4f46e5; }
+
+    /* 계산기 하이라이트 */
+    @keyframes calcFlash {
+      0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.55); }
+      70% { box-shadow: 0 0 0 10px rgba(79, 70, 229, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+    }
+    .calc-highlight { animation: calcFlash 0.9s ease-out; }
+
+    /* 드래그앤드롭 존 활성 */
+    .drop-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+
+    .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25); }
+    .leaflet-popup-content { margin: 12px 14px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================== 1. 상단 네비게이션 헤더 ===================== -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-md">
+    <div class="max-w-[1680px] mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- 좌측: 브랜드 & 뷰 모드 전환 -->
+      <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center shadow-lg shrink-0">
+            <i data-lucide="building-2" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight">전주 벙커호텔 경매·급매 대시보드</h1>
+            <p class="text-[11px] text-slate-400 hidden sm:block">리치고 경매 8건 + 당근 급매 5건 (한옥마을·객리단길 6건 포함) · 사진 Ctrl+V · 위치 정밀 보정</p>
+          </div>
+        </div>
+
+        <!-- 핵심 뷰 모드 전환 스위치 -->
+        <div class="inline-flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700 text-xs font-extrabold">
+          <button id="viewModeBtn-map" onclick="setMainViewMode('map')" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition flex items-center gap-1.5">
+            <span>🗺️ 지도 + 상세</span>
+          </button>
+          <button id="viewModeBtn-gallery" onclick="setMainViewMode('gallery')" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-1.5">
+            <span>🖼️ 한눈에 비교 (카드뷰)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 우측: 액션 버튼 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button onclick="openPropertyModal(null)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>+ 새 매물 추가</span>
+        </button>
+
+        <!-- 백업/복원 드롭다운 -->
+        <div class="relative" id="backupMenuWrap">
+          <button onclick="toggleBackupMenu()" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            <i data-lucide="database" class="w-3.5 h-3.5 text-sky-400"></i>
+            <span class="hidden sm:inline">데이터 백업/복원</span>
+          </button>
+          <div id="backupMenu" class="hidden absolute right-0 mt-1.5 w-48 bg-white text-slate-800 rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs font-bold">
+            <button onclick="exportDataJson(); toggleBackupMenu();" class="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 text-left">
+              <i data-lucide="download" class="w-3.5 h-3.5 text-indigo-600"></i> JSON 백업 다운로드
+            </button>
+            <label class="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-emerald-600"></i> JSON 백업 불러오기
+              <input type="file" accept="application/json" class="hidden" onchange="importDataJson(event); toggleBackupMenu();" />
+            </label>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button id="trashRestoreBtn" onclick="restoreAllFromTrash(); toggleBackupMenu();" class="w-full flex items-center justify-between gap-2 px-3.5 py-2 hover:bg-amber-50 text-amber-700 text-left">
+              <span class="flex items-center gap-2"><i data-lucide="archive-restore" class="w-3.5 h-3.5"></i> 휴지통 복구</span>
+              <span id="trashCountBadge" class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">0</span>
+            </button>
+            <button id="headerResetBtn" onclick="handleResetDataClick()" class="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-rose-50 text-rose-600 text-left">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> <span>기본 실매물 13건 초기화</span>
+            </button>
+          </div>
+        </div>
+
+        <button onclick="copySummaryToClipboard()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition">
+          <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+          <span>관심 매물 요약 복사</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 상단 글로벌 필터 칩 바 -->
+    <div class="bg-slate-800/90 border-t border-slate-700/80">
+      <div class="max-w-[1680px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+          <button id="chip-all" onclick="setGlobalFilter('all')" class="px-3 py-1 rounded-full bg-white text-slate-900 shadow-sm transition">전체 (13)</button>
+          <button id="chip-hanok" onclick="setGlobalFilter('hanok')" class="px-3 py-1 rounded-full bg-slate-700 text-emerald-300 hover:bg-emerald-600 hover:text-white transition">🏯 한옥마을·객사권 (6)</button>
+          <button id="chip-auction" onclick="setGlobalFilter('auction')" class="px-3 py-1 rounded-full bg-slate-700 text-slate-200 hover:bg-rose-600 hover:text-white transition">🔴 리치고 경매 (8)</button>
+          <button id="chip-urgent" onclick="setGlobalFilter('urgent')" class="px-3 py-1 rounded-full bg-slate-700 text-slate-200 hover:bg-orange-600 hover:text-white transition">🟠 당근 급매 (5)</button>
+          <button id="chip-fav" onclick="setGlobalFilter('fav')" class="px-3 py-1 rounded-full bg-slate-700 text-amber-300 hover:bg-amber-500 hover:text-slate-900 transition">⭐ 관심 매물 (5)</button>
+          <span class="text-slate-600 mx-0.5">|</span>
+          <button id="chip-hubs" onclick="toggleHubsLayer()" class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/50 hover:bg-amber-500/30 transition">🗺️ 수요거점 ON (5)</button>
+        </div>
+
+        <div class="text-[11px] text-slate-300 hidden md:flex items-center gap-2">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>사진 복사 후 아무 곳에서나 <strong class="text-amber-300">Ctrl+V</strong> → 선택 매물 즉시 등록</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== 2. 메인 컨텐츠 영역 ===================== -->
+  <main class="max-w-[1680px] w-full mx-auto p-3 sm:p-4 space-y-4 flex-1">
+
+    <!-- [뷰 모드 A] 지도 + 상세 분할 뷰 -->
+    <div id="mapWorkspaceView" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- [좌측 7/12] 인터랙티브 지도 -->
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <!-- 지도 상단 컨트롤 바 -->
+        <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 font-bold text-slate-700">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>리치고 경매 (정확 지번)
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-bold text-slate-700">
+              <span class="w-2.5 h-2.5 rounded-full bg-orange-600 border border-amber-400"></span>당근 급매 (점선=동 임시핀)
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="resetMapView()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">
+              <i data-lucide="compass" class="w-3.5 h-3.5 text-indigo-600"></i>
+              <span>전주 전체보기</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 지도 본체 -->
+        <div class="relative w-full h-[460px] sm:h-[540px] lg:h-[720px] lg:flex-1">
+          <div id="map"></div>
+
+          <!-- 우측 상단 4종 지도 모드 전환 -->
+          <div class="absolute top-3 right-3 z-[400] bg-white p-1 rounded-xl shadow-lg border border-slate-200 flex flex-wrap items-center gap-1 text-[11px] font-bold">
+            <button id="tileBtn-road" onclick="switchMapMode('road')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white shadow-sm transition">한글 도로지도</button>
+            <button id="tileBtn-hybrid" onclick="switchMapMode('hybrid')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">위성+지명</button>
+            <button id="tileBtn-terrain" onclick="switchMapMode('terrain')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">지형지도</button>
+            <button id="tileBtn-vector" onclick="switchMapMode('vector')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">자체 권역도</button>
+          </div>
+
+          <!-- 정밀 핀 찍기 / 드래그 모드 배너 -->
+          <div id="pinAdjustBanner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[450] bg-emerald-600 text-white px-4 py-2 rounded-xl shadow-xl border border-emerald-400 text-xs font-extrabold flex items-center gap-3 whitespace-nowrap">
+            <span id="pinAdjustBannerText" class="flex items-center gap-1.5"><i data-lucide="crosshair" class="w-4 h-4"></i> 건물 지붕 위를 클릭하거나 마커를 드래그하세요</span>
+            <button onclick="stopPinAdjustMode(true)" class="px-2.5 py-1 rounded-lg bg-white text-emerald-800 hover:bg-emerald-50 text-[11px] font-black transition">위치 확정</button>
+            <button onclick="stopPinAdjustMode(false)" class="px-2 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-[11px] transition">취소</button>
+          </div>
+
+          <!-- 자동 폴백 알림 -->
+          <div id="fallbackNotice" class="hidden absolute top-14 right-3 z-[400] bg-amber-50 border border-amber-400 text-amber-950 px-3 py-1.5 rounded-xl shadow-md text-[11px] font-bold flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+            <span>외부 타일 오류 → 자체 권역도 자동 전환</span>
+          </div>
+
+          <!-- 좌측 하단 플로팅 요약 카드 (명시적 고대비 다크) -->
+          <div id="mapFloatingInfo" class="absolute bottom-3 left-3 z-[400] max-w-[350px] px-3.5 py-2.5 rounded-xl text-xs">
+            <!-- JS 동적 업데이트 -->
+          </div>
+
+          <!-- 우측 하단 실시간 줌 레벨 배지 -->
+          <div id="zoomBadge" class="absolute bottom-3 right-3 z-[400] bg-slate-900/90 text-white px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-white/20 shadow-md flex items-center gap-1">
+            <i data-lucide="zoom-in" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span>Zoom 13</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- [우측 5/12] 매물 상세정보 / 목록 패널 -->
+      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden lg:h-[768px]">
+        <!-- 상단 탭 -->
+        <div class="p-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+          <div class="grid grid-cols-2 gap-1 bg-slate-200/80 p-1 rounded-xl text-xs font-extrabold flex-1">
+            <button id="rightTab-detail" onclick="setRightTab('detail')" class="py-2 rounded-lg bg-white text-slate-900 shadow-sm transition flex items-center justify-center gap-1.5">
+              <i data-lucide="file-search" class="w-3.5 h-3.5 text-indigo-600"></i>
+              <span>매물 상세정보</span>
+            </button>
+            <button id="rightTab-list" onclick="setRightTab('list')" class="py-2 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+              <i data-lucide="list" class="w-3.5 h-3.5"></i>
+              <span>목록 (<span id="rightListCount">8</span>)</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="openPropertyModal(state.selectedId)" class="flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-amber-300 shadow-sm transition" title="현재 매물 정보 수정">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">수정</span>
+            </button>
+            <button id="detailDeleteBtn" onclick="requestDeleteProperty(state.selectedId, event)" class="flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="현재 매물 삭제">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">삭제</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 빠른 매물 전환 스트립 -->
+        <div id="quickSelectStrip" class="px-3 py-2 bg-slate-50/70 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto shrink-0">
+          <!-- JS 동적 생성 -->
+        </div>
+
+        <!-- [탭 1] 매물 상세정보 뷰 -->
+        <div id="view-detail" class="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-4 bg-white">
+          <!-- JS 동적 렌더링 -->
+        </div>
+
+        <!-- [탭 2] 목록 뷰 -->
+        <div id="view-list" class="hidden flex-1 flex-col overflow-hidden bg-slate-50/60">
+          <div class="px-3 py-2 bg-white border-b border-slate-200 flex items-center justify-between text-xs shrink-0">
+            <span class="text-slate-500">표시 매물 <strong id="listCountText" class="text-slate-900">8</strong>건</span>
+            <select id="listSortSelect" onchange="syncSortAndRender(this.value)" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none">
+              <option value="default">기본순 (추천순)</option>
+              <option value="favFirst">관심 ★ 우선</option>
+              <option value="priceAsc">최저가순</option>
+              <option value="pyeongAsc">연면적 평단가 낮은순</option>
+            </select>
+          </div>
+          <div id="propertyList" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+            <!-- JS 동적 렌더링 -->
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- [뷰 모드 B] 한눈에 비교 (사진 카드 갤러리 뷰) -->
+    <section id="galleryWorkspaceView" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">🖼️ 관심 매물 한눈에 비교 (사진 카드 갤러리)</h2>
+          <span id="galleryCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-700">8건</span>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-slate-500 hidden sm:inline">카드를 클릭해 선택 후 <strong class="text-indigo-600">Ctrl+V</strong>로 사진을 바로 붙일 수 있습니다.</span>
+          <select id="gallerySortSelect" onchange="syncSortAndRender(this.value)" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="default">기본순 (추천순)</option>
+            <option value="favFirst">관심 ★ 우선</option>
+            <option value="priceAsc">가격 낮은순</option>
+            <option value="pyeongAsc">평단가 낮은순</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="galleryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <!-- JS 동적 렌더링 -->
+      </div>
+    </section>
+
+    <!-- ===================== 3. 하단: 독립형 벙커호텔 밸류애드 & 엑시트(Cap Rate) 수익률 계산기 ===================== -->
+    <section id="calculatorSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-shadow">
+      <div class="bg-slate-900 text-white px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+            <i data-lucide="calculator" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold tracking-tight">독립형 벙커호텔 밸류애드 &amp; 엑시트(Cap Rate) 수익률 계산기</h2>
+            <p class="text-[11px] text-slate-400">기본값: 객단가 11만 · 가동률 65% · 운영비 38% · 평당 공사비 400만 · LTV 65% · 금리 4.8% · Cap Rate 6.5%</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <div id="calcLinkedBadge" class="px-3 py-1 rounded-full bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-xs font-bold">
+            연동 매물: -
+          </div>
+          <button onclick="toggleCalculatorBody()" id="calcToggleBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition">
+            접기
+          </button>
+        </div>
+      </div>
+
+      <div id="calculatorBody" class="p-4 sm:p-5 grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <!-- 입력 컨트롤 9종 (7/12) -->
+        <div class="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/90 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>매입가 (억)</span>
+              <input id="num-buyPrice" type="number" step="0.05" min="0.1" max="80" class="w-16 text-right bg-white border border-slate-300 rounded-md px-1.5 py-0.5 text-xs font-extrabold text-rose-600" oninput="syncCalcInput('buyPrice', this.value)" />
+            </div>
+            <input id="rng-buyPrice" type="range" min="0.5" max="30" step="0.1" class="w-full" oninput="syncCalcInput('buyPrice', this.value)" />
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/90 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>리모델링+소방비 (억)</span>
+              <input id="num-remodelCost" type="number" step="0.5" min="0" max="40" class="w-16 text-right bg-white border border-slate-300 rounded-md px-1.5 py-0.5 text-xs font-extrabold text-slate-900" oninput="syncCalcInput('remodelCost', this.value)" />
+            </div>
+            <input id="rng-remodelCost" type="range" min="0" max="25" step="0.5" class="w-full" oninput="syncCalcInput('remodelCost', this.value)" />
+            <button type="button" onclick="autoCalcRemodelCost()" class="w-full py-1 rounded-md bg-slate-200/80 hover:bg-indigo-100 text-[10px] font-bold text-slate-700 hover:text-indigo-700 transition">
+              ⚡ 연면적 × 평당 400만 자동계산
+            </button>
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/90 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>운영 객실수 (실)</span>
+              <input id="num-rooms" type="number" step="1" min="2" max="100" class="w-16 text-right bg-white border border-slate-300 rounded-md px-1.5 py-0.5 text-xs font-extrabold text-slate-900" oninput="syncCalcInput('rooms', this.value)" />
+            </div>
+            <input id="rng-rooms" type="range" min="4" max="50" step="1" class="w-full" oninput="syncCalcInput('rooms', this.value)" />
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/90 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>평균 객단가 ADR (만)</span>
+              <input id="num-adr" type="number" step="0.5" min="4" max="35" class="w-16 text-right bg-white border border-slate-300 rounded-md px-1.5 py-0.5 text-xs font-extrabold text-emerald-700" oninput="syncCalcInput('adr', this.value)" />
+            </div>
+            <input id="rng-adr" type="range" min="5" max="25" step="0.5" class="w-full" oninput="syncCalcInput('adr', this.value)" />
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/90 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>가동률 OCC (%)</span>
+              <input id="num-occ" type="number" step="1" min="15" max="95" class="w-16 text-right bg-white border border-slate-300 rounded-md px-1.5 py-0.5 text-xs font-extrabold text-slate-900" oninput="syncCalcInput('occ', this.value)" />
+            </div>
+            <input id="rng-occ" type="range" min="25" max="90" step="1" class="w-full" oninput="syncCalcInput('occ', this.value)" />
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/90 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>운영비율 (%)</span>
+              <input id="num-opex" type="number" step="1" min="15" max="65" class="w-16 text-right bg-white border border-slate-300 rounded-md px-1.5 py-0.5 text-xs font-extrabold text-slate-900" oninput="syncCalcInput('opex', this.value)" />
+            </div>
+            <input id="rng-opex" type="range" min="20" max="55" step="1" class="w-full" oninput="syncCalcInput('opex', this.value)" />
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/90 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>대출비율 LTV (%)</span>
+              <input id="num-ltv" type="number" step="5" min="0" max="85" class="w-16 text-right bg-white border border-slate-300 rounded-md px-1.5 py-0.5 text-xs font-extrabold text-slate-900" oninput="syncCalcInput('ltv', this.value)" />
+            </div>
+            <input id="rng-ltv" type="range" min="0" max="80" step="5" class="w-full" oninput="syncCalcInput('ltv', this.value)" />
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/90 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>대출금리 (%)</span>
+              <input id="num-rate" type="number" step="0.1" min="2" max="10" class="w-16 text-right bg-white border border-slate-300 rounded-md px-1.5 py-0.5 text-xs font-extrabold text-slate-900" oninput="syncCalcInput('rate', this.value)" />
+            </div>
+            <input id="rng-rate" type="range" min="3.0" max="8.0" step="0.1" class="w-full" oninput="syncCalcInput('rate', this.value)" />
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/90 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>목표 Cap Rate (%)</span>
+              <input id="num-capRate" type="number" step="0.5" min="4" max="15" class="w-16 text-right bg-white border border-slate-300 rounded-md px-1.5 py-0.5 text-xs font-extrabold text-indigo-700" oninput="syncCalcInput('capRate', this.value)" />
+            </div>
+            <input id="rng-capRate" type="range" min="4.5" max="11.0" step="0.5" class="w-full" oninput="syncCalcInput('capRate', this.value)" />
+          </div>
+        </div>
+
+        <!-- 실시간 KPI 출력 카드 6종 (5/12) -->
+        <div id="calcOutputCards" class="xl:col-span-5 grid grid-cols-2 gap-3">
+          <!-- JS 동적 렌더링 -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== 4. 통합 모달: '+ 새 매물 추가' / '매물 정보 수정' ===================== -->
+  <div id="propertyModal" class="fixed inset-0 z-[2000] hidden items-center justify-center bg-slate-950/70 p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i>
+          <h3 id="modalTitle" class="text-sm font-extrabold">새 실매물 등록 (리치고·당근·직거래)</h3>
+        </div>
+        <button onclick="closePropertyModal()" class="text-slate-400 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="propertyForm" onsubmit="handleSaveProperty(event)" class="p-4 sm:p-5 overflow-y-auto space-y-3.5 text-xs">
+        <input type="hidden" id="editPropId" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">구분</label>
+            <select id="fType" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="auction">리치고 법원경매</option>
+              <option value="urgent">당근부동산 급매·직거래</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">매물명 <span class="text-rose-500">*</span></label>
+            <input id="fTitle" type="text" required placeholder="예: 전주 금암동 5층 단독 숙박건물" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">주소 (지번/도로명) <span class="text-rose-500">*</span></label>
+            <input id="fAddress" type="text" required placeholder="예: 전북특별자치도 전주시 덕진구 금암동 764-5" class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">사건번호 / 매물번호</label>
+            <input id="fCaseNo" type="text" placeholder="예: 2026타경30100" class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">원본 매물 URL (리치고·당근·네이버)</label>
+            <input id="fSourceUrl" type="url" placeholder="https://realty.daangn.com/articles/..." class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">매각기일 / 상태</label>
+            <input id="fAuctionDate" type="text" placeholder="예: 2026-12-21" class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">감정가/시세 (억)</label>
+            <input id="fAppraisal" type="number" step="0.0001" min="0" value="10.0" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-rose-600 mb-1">최저가/매매가 (억) *</label>
+            <input id="fPrice" type="number" step="0.0001" min="0.05" required value="7.0" class="w-full border border-rose-300 rounded-xl px-2.5 py-2 font-extrabold text-rose-600 focus:ring-2 focus:ring-rose-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">대지면적 (㎡)</label>
+            <input id="fLandArea" type="number" step="0.1" min="10" value="300" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">연면적 (㎡) *</label>
+            <input id="fBuildArea" type="number" step="0.1" min="20" required value="600" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">객실수 (실) *</label>
+            <input id="fRooms" type="number" min="1" required value="20" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">층수</label>
+            <input id="fFloors" type="text" placeholder="지상 4층" value="지상 4층" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">주용도</label>
+            <input id="fUsage" type="text" value="숙박시설" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">용도지역</label>
+            <input id="fZone" type="text" value="일반상업지역" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- 좌표 & 위치 확정 -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-bold text-slate-700">좌표:</span>
+            <input id="fLat" type="number" step="0.00001" value="35.83400" class="w-28 bg-white border border-slate-300 rounded-lg px-2 py-1 text-[11px] font-mono" />
+            <input id="fLng" type="number" step="0.00001" value="127.14800" class="w-28 bg-white border border-slate-300 rounded-lg px-2 py-1 text-[11px] font-mono" />
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 cursor-pointer">
+              <input id="fExactPin" type="checkbox" checked class="rounded text-emerald-600" /> 정확 위치 확정
+            </label>
+          </div>
+          <button type="button" onclick="startModalCoordPick()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition">
+            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> 지도에서 핀 찍기
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">핵심 투자 포인트</label>
+            <textarea id="fHighlight" rows="2" placeholder="예: 전주역 도보권, 1회 유찰 시 수익성 극대화" class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">권리분석 / 법률 리스크</label>
+            <textarea id="fLegal" rows="2" placeholder="예: 말소기준권리 확인, 위반건축물 여부 체크" class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+          </div>
+        </div>
+
+        <!-- 사진 업로드 -->
+        <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-indigo-900">매물 사진 추가 (파일 선택 또는 저장 후 Ctrl+V)</div>
+            <div id="modalPhotoStatus" class="text-[11px] text-indigo-700 mt-0.5">선택된 신규 사진 0장</div>
+          </div>
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer transition">
+            <i data-lucide="image-plus" class="w-3.5 h-3.5"></i> 사진 파일 선택
+            <input id="fPhotos" type="file" accept="image/*" multiple class="hidden" onchange="handleModalPhotoSelect(event)" />
+          </label>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-200">
+          <button type="button" onclick="closePropertyModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition">취소</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow-sm transition">저장하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== 5. 이미지 URL 추가 모달 ===================== -->
+  <div id="urlPhotoModal" class="fixed inset-0 z-[2100] hidden items-center justify-center bg-slate-950/65 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+        <span class="text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="link" class="w-4 h-4 text-indigo-400"></i> 이미지 URL 추가</span>
+        <button onclick="closeUrlPhotoModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="handleAddImageUrl(event)" class="p-4 space-y-3 text-xs">
+        <input id="imageUrlInput" type="url" required placeholder="https://example.com/photo.jpg" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeUrlPhotoModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold">추가</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== 6. 사진 라이트박스 모달 ===================== -->
+  <div id="lightboxModal" onclick="closeLightbox()" class="fixed inset-0 z-[2500] hidden items-center justify-center bg-slate-950/90 p-4 cursor-zoom-out">
+    <button onclick="closeLightbox()" class="absolute top-4 right-4 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white transition">
+      <i data-lucide="x" class="w-6 h-6"></i>
+    </button>
+    <img id="lightboxImg" src="" alt="매물 확대 사진" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl object-contain" onclick="event.stopPropagation()" />
+  </div>
+
+  <!-- ===================== 7. 매물 삭제 확인 인라인 모달 ===================== -->
+  <div id="deleteConfirmModal" class="fixed inset-0 z-[2600] hidden items-center justify-center bg-slate-950/70 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="bg-rose-600 text-white px-4 py-3 flex items-center justify-between">
+        <span class="text-xs font-extrabold flex items-center gap-1.5">
+          <i data-lucide="trash-2" class="w-4 h-4"></i> 매물 삭제 확인
+        </span>
+        <button onclick="closeDeleteConfirmModal()" class="text-rose-100 hover:text-white transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <p class="text-slate-700 leading-relaxed">
+          <strong id="deleteTargetTitle" class="text-slate-900 font-extrabold"></strong> 매물을 목록과 지도에서 삭제하시겠습니까?
+        </p>
+        <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+          삭제 직후 <strong>실행 취소</strong> 또는 상단 <strong>휴지통 복구</strong>로 언제든 되돌릴 수 있습니다.
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button onclick="closeDeleteConfirmModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition">취소</button>
+          <button onclick="confirmDeleteProperty()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold shadow-sm transition">삭제하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[3000] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 실제 매물 13건 (한옥마을·객리단길 6건 + 전주역·금암·아중 7건)
+    // =========================================================================
+    const DEFAULT_PROPERTIES = [
+      {
+        id: 'auc-hanok-1',
+        type: 'auction',
+        exactPin: true,
+        hanokZone: true,
+        recBadge: '🔥 한옥권 1순위 (초저가)',
+        recTone: 'top',
+        advisorComment: '한옥마을 입구(전동성당)·객리단길·남부시장을 모두 도보 5분 내로 품은 초핵심 유동인구 입지! 2회 유찰로 1.09억(49%)까지 내려온 초저가 근린주택입니다. 한옥마을 외관 규제를 피하면서 외국인·2030 수요를 흡수할 수 있어, 용도전환(숙박/도시민박)·도로폭 확인 후 소형 부티크 벙커로 공략할 1순위 물건입니다.',
+        title: '전동3가 40-5 한옥마을·객사 도보권 근린주택',
+        caseNo: '2025타경1073',
+        address: '전북특별자치도 전주시 완산구 전동3가 40-5',
+        lat: 35.81365,
+        lng: 127.14765,
+        appraisal: 2.2289,
+        price: 1.0922,
+        dropRate: '49% (2회 유찰)',
+        auctionDate: '2026-12-21',
+        landArea: 115.0,
+        buildArea: 165.0,
+        rooms: 8,
+        floors: '근린주택 (지상 2층 추정)',
+        zone: '상업·원도심 인접 (전동성당권)',
+        usage: '근린주택',
+        source: '리치고 경매',
+        sourceUrl: 'https://m.richgo.ai/auctionMobile/C36EODLX',
+        legal: '감정가 2.23억→1.09억(2회 유찰). 근린주택이므로 입찰 전 대장상 용도지역·도로폭·임차인 현황 및 숙박/게스트하우스 인허가 가능성 확인 필수.',
+        highlight: '한옥마을 입구·전동성당·객리단길 골든 트라이앵글 도보권 1.09억 초저가 경매.',
+        photos: []
+      },
+      {
+        id: 'auc-hanok-2',
+        type: 'auction',
+        exactPin: true,
+        hanokZone: true,
+        recBadge: '🏡 한옥마을 게하 경매',
+        recTone: 'good',
+        advisorComment: '한옥마을 전주향교 바로 옆 전주천변에 실제로 ‘뜨레가/숨 게스트하우스’로 운영되던 자리입니다. 입지 상징성은 최강이나 12/07 신건(3.86억)은 비싸므로 반드시 1회 유찰(2.70억) 대기 후 진입하세요. 소형 필지·한옥지구 외관 규제를 감안해 소형 독채 하이엔드 벙커·스테이로 기획해야 수익이 납니다.',
+        title: '교동 177-1 한옥마을 전주천변 게스트하우스 자리',
+        caseNo: '2026타경30544',
+        address: '전북특별자치도 전주시 완산구 교동 177-1 (전주천동로 58-10)',
+        lat: 35.81185,
+        lng: 127.15585,
+        appraisal: 3.8617,
+        price: 3.8617,
+        dropRate: '100% (신건·유찰 대기)',
+        auctionDate: '2026-12-07',
+        landArea: 120.0,
+        buildArea: 54.21,
+        rooms: 5,
+        floors: '단독주택 (기존 게스트하우스)',
+        zone: '한옥마을 지구단위계획구역',
+        usage: '단독주택 (숙박 운영이력)',
+        source: '리치고 경매',
+        sourceUrl: 'https://m.richgo.ai/auction/hub/region/%EC%A0%84%EB%B6%81/%EC%A0%84%EC%A3%BC%EC%8B%9C%20%EC%99%84%EC%82%B0%EA%B5%AC/%EB%8B%A8%EB%8F%85%EC%A3%BC%ED%83%9D',
+        legal: '12/07 1회차 신건(100%). 한옥마을 지구단위계획(외관·증축 제한) 및 실제 대지·건축물대장 면적·영업승계 여부 입찰 전 필수 확인.',
+        highlight: '전주향교·전주천 조망 한옥마을 정중앙 기존 게스트하우스 자리. 1회 유찰가(2.70억) 공략.',
+        photos: []
+      },
+      {
+        id: 'urg-hanok-1',
+        type: 'urgent',
+        exactPin: false,
+        hanokZone: true,
+        recBadge: '⭐ 객리단길 코너 통건물',
+        recTone: 'good',
+        advisorComment: '한옥마을 도보 7분 + 객리단길·영화의거리 메가박스 옆 상업지 코너 통건물! 한옥마을 외관 규제 없이 일본식 노출콘크리트·프라이빗 벙커 감성을 100% 구현할 수 있는 야간 상권 최강 입지입니다. 규모가 작아(24평) 1층 카페/무인로비 + 상부 프라이빗 벙커 스위트 컨셉으로 5억 중후반 네고 시 추천.',
+        title: '고사동 메가박스 옆 객리단길 코너 통건물',
+        caseNo: '당근 #4740647',
+        address: '전주시 완산구 고사동 메가박스 인근 (상세 지번 미확정 · 위치 보정 필요)',
+        lat: 35.81855,
+        lng: 127.14495,
+        appraisal: 7.5,
+        price: 6.5,
+        dropRate: '급매 협상',
+        auctionDate: '상시 협의',
+        landArea: 95.0,
+        buildArea: 78.7,
+        rooms: 6,
+        floors: '코너 단독 상가건물 (전용 24평)',
+        zone: '일반상업지역 (객사·영화의거리)',
+        usage: '근린생활시설 (숙박전환 확인)',
+        source: '당근부동산',
+        sourceUrl: 'https://realty.daangn.com/articles/4740647',
+        legal: '당근 매물로 지번 확보 필수. 근생 통건물이므로 숙박업 용도변경(주차·소방) 또는 공유숙박 가능 여부 건축사 사전 검토 필요.',
+        highlight: '2030 야간 유동인구 1위 객리단길 코너 통매매. 한옥마을 도보권 + 벙커 외관 디자인 자유.',
+        photos: []
+      },
+      {
+        id: 'auc-2',
+        type: 'auction',
+        exactPin: true,
+        recBadge: '🥇 전주 전체 1순위',
+        recTone: 'top',
+        advisorComment: '전주역(KTX) 도보권 + 양면도로 + 기존 숙박용도 + 권리 인수금 0원(A급). 1회차(6.21억)는 패스하고 1회 유찰가 4억 중반대 낙찰 → 20실급 프라이빗 벙커호텔로 리모델링 시 월 순수익과 매각차익을 동시에 잡는 1순위 물건입니다.',
+        title: '우아동3가 748-55 전주역세권 4층 숙박업소',
+        caseNo: '2026타경250',
+        address: '전북특별자치도 전주시 덕진구 우아동3가 748-55 (도당산4길 58)',
+        lat: 35.84735,
+        lng: 127.15535,
+        appraisal: 6.2073,
+        price: 6.2073,
+        dropRate: '100% (신건·유찰 대기)',
+        auctionDate: '2026-11-30 (결과확인)',
+        landArea: 272.9,
+        buildArea: 599.93,
+        rooms: 22,
+        floors: '지상 4층 (철근콘크리트)',
+        zone: '일반상업지역 · 방화지구',
+        usage: '숙박업소(여관)',
+        source: '리치고 경매',
+        sourceUrl: 'https://m.richgo.ai/auctionMobile/C25FJJZC',
+        legal: '말소기준 2007-10-12 전북은행 근저당. 인수금 0원, 권리 A급 청정. 점유상태 미상(소유자 자가점유 추정) 확인 필요.',
+        highlight: '전주역 서측 초인접 + 왕복2차선/5m 양면도로 접함. 1회 유찰가(4.35억) 진입 시 수익성 극대화.',
+        photos: []
+      },
+      {
+        id: 'auc-1',
+        type: 'auction',
+        exactPin: true,
+        recBadge: '🥈 초저가 공략 (MICE)',
+        recTone: 'top',
+        advisorComment: '고속터미널 도보권 + 옛 종합경기장 MICE 수혜지 일반상업지 70평(숙박용도 포함)이 4회 유찰로 6,676만 원(토지 평당 96만 원 꼴). 극강의 저가 매수 기회이며, 현장 임장에서 노후도·진입로만 통과하면 소형 무인 벙커호텔(10~12실) 대수선 또는 신축으로 수익률이 압도적입니다.',
+        title: '금암동 764-5 구옥 여관 (4회 유찰 초저가)',
+        caseNo: '2026타경30100',
+        address: '전북특별자치도 전주시 덕진구 금암동 764-5 (남원여관)',
+        lat: 35.8364,
+        lng: 127.1318,
+        appraisal: 2.7805,
+        price: 0.6676,
+        dropRate: '24% (4회 유찰)',
+        auctionDate: '2026-12-21',
+        landArea: 230.1,
+        buildArea: 257.5,
+        rooms: 12,
+        floors: '지상 2~3층(구옥)',
+        zone: '일반상업지역 · 방화지구',
+        usage: '숙박시설(여관)',
+        source: '리치고 경매',
+        sourceUrl: 'https://m.richgo.ai/auctionMobile/C27ZFKQC',
+        legal: '말소기준 2024-12-03 압류. 인수 권리·대항력 임차인 없음. 단 4회 유찰 사유(건물 노후도·4~5m 진입로 현황) 현장 확인 필수.',
+        highlight: '고속버스터미널 북동측 도보권 + 일반상업지 초저가 6,676만 원. 신축/대수선 밸류애드 최상.',
+        photos: []
+      },
+      {
+        id: 'auc-hanok-3',
+        type: 'auction',
+        exactPin: true,
+        hanokZone: true,
+        recBadge: '⚠️ 주거지 인허가 주의',
+        recTone: 'wait',
+        advisorComment: '한옥마을 남측 국립무형유산원 바로 옆 73평 건물이 2회 유찰 1.82억(평당 249만)·인수금 0원으로 가격은 매우 매력적입니다. 단, ‘제1종일반주거지역 + 전주교대 상대보호구역’이라 일반숙박업(호텔)은 불가하며, 실거주 기반 외국인관광도시민박업 등 합법 영업 구조를 먼저 확인해야 합니다.',
+        title: '동서학동 849-121 국립무형유산원 남측 73평 단독',
+        caseNo: '2025타경31820',
+        address: '전북특별자치도 전주시 완산구 동서학동 849-121',
+        lat: 35.80865,
+        lng: 127.15785,
+        appraisal: 3.7164,
+        price: 1.8210,
+        dropRate: '49% (2회 유찰)',
+        auctionDate: '2026-12-07',
+        landArea: 169.0,
+        buildArea: 242.59,
+        rooms: 8,
+        floors: '단독주택 (연 73평)',
+        zone: '제1종일반주거 · 상대보호구역(전주교대)',
+        usage: '단독주택',
+        source: '리치고 경매',
+        sourceUrl: 'https://m.richgo.ai/auctionMobile/C24JGCVL',
+        legal: '말소기준 2020-09-28 근저당, 인수금 0원. 단, 제1종일반주거지역+학교 상대보호구역+역사문화환경보존지역이라 일반숙박업 불가(도시민박업 가능 여부 검토).',
+        highlight: '한옥마을·국립무형유산원 도보권 연 73평 1.82억(평당 249만) 초저가·등기 청정.',
+        photos: []
+      },
+      {
+        id: 'auc-hanok-4',
+        type: 'auction',
+        exactPin: true,
+        hanokZone: true,
+        recBadge: '⚠️ 한옥권 대형 특수물건',
+        recTone: 'caution',
+        advisorComment: '전주시청 서측·한옥마을/객사 도보 10분권 25m 대로변 일반상업지 530평이 반값(21.43억, 평당 404만)에 나온 대형 신축 부지입니다. 다만 ‘지상 제시외 건물 매각 제외(법정지상권 분쟁)’ + ‘1990년 전입 대항력 임차인 2명(1.18억 인수)’이라는 고난도 특수물건이므로 3회 유찰(15억대) 이후 법률전문가 동행 시에만 검토하세요.',
+        title: '서노송동 633-1 전주시청 옆 일반상업지 530평',
+        caseNo: '2025타경1103',
+        address: '전북특별자치도 전주시 완산구 서노송동 633-1',
+        lat: 35.82405,
+        lng: 127.14555,
+        appraisal: 43.7250,
+        price: 21.4253,
+        dropRate: '49% (2회 유찰)',
+        auctionDate: '2027-01-04',
+        landArea: 1749.0,
+        buildArea: 1749.0,
+        rooms: 40,
+        floors: '대지 단독 매각 (신축 부지)',
+        zone: '일반상업지역 · 25m 대로 접합',
+        usage: '대지 (지상 제시외 건물 제외)',
+        source: '리치고 경매',
+        sourceUrl: 'https://m.richgo.ai/auctionMobile/C35UGMUH',
+        legal: '【특수물건 주의】 지상 제시외 건물 매각 제외(법정지상권 성립 여부 분쟁) + 1990년 전입 대항력 임차인 2명(보증금 합계 1억 1,850만 원 인수 리스크).',
+        highlight: '한옥마을·객사 도보권 25m 대로변 일반상업지 530평 반값. 3회 유찰(15억대) 특수물건 해결 시 대박.',
+        photos: []
+      },
+      {
+        id: 'urg-2',
+        type: 'urgent',
+        exactPin: false,
+        recBadge: '🥉 급매 밸류애드 1위',
+        recTone: 'good',
+        advisorComment: '연 350평 32객실 규모가 10억 원(실당 3,125만 원, 평당 286만 원)으로 경매 유찰가 수준의 급매 단가입니다. 경매 명도 스트레스 없이 8억 후반~9억 초 네고 성공 시 대형 독립형 벙커호텔로 스케일업하기 가장 좋습니다.',
+        title: '인후동1가 32객실 구옥 모텔 급매',
+        caseNo: '당근 #4853834',
+        address: '전주시 덕진구 인후동1가 (상세 지번 미확정 · 위치 보정 필요)',
+        lat: 35.8382,
+        lng: 127.1560,
+        appraisal: 13.5,
+        price: 10.0,
+        dropRate: '급매',
+        auctionDate: '상시 협의',
+        landArea: 380.0,
+        buildArea: 1156.1,
+        rooms: 32,
+        floors: '구옥 모텔 (1995년 준공)',
+        zone: '상업지역 추정',
+        usage: '숙박시설(모텔)',
+        source: '당근부동산',
+        sourceUrl: 'https://realty.daangn.com/articles/4853834',
+        legal: '1995년 준공 노후 설비(배관·전기·소방) 점검 필수. 지번 확보 후 [위치 보정]으로 정확한 핀 지정.',
+        highlight: '전용 350평 32객실 10억 원(객실당 3,125만 원) 저가 매수 후 벙커 인테리어 밸류애드 최적.',
+        photos: []
+      },
+      {
+        id: 'urg-5',
+        type: 'urgent',
+        exactPin: false,
+        recBadge: '⭐ 추천 대안 (MICE권)',
+        recTone: 'good',
+        advisorComment: '금암동 터미널·MICE 핵심 상권 336평 24객실 숙박시설 실매물(2026.11 등록). 호가 16억은 리모델링비 감안 시 다소 높으나, 상업용 침체기를 활용해 12~13억대 가격 협상(급매 네고)이 된다면 평일 비즈니스+주말 관광 수요를 모두 잡는 우량 자산입니다.',
+        title: '금암동 24객실 숙박시설(모텔) 통매매',
+        caseNo: '당근 #4756700',
+        address: '전주시 덕진구 금암동 (상세 지번 미확정 · 위치 보정 필요)',
+        lat: 35.8352,
+        lng: 127.1348,
+        appraisal: 18.5,
+        price: 16.0,
+        dropRate: '급매 협상',
+        auctionDate: '상시 협의',
+        landArea: 360.0,
+        buildArea: 1111.62,
+        rooms: 24,
+        floors: '중형 숙박건물 (전용 336평)',
+        zone: '상업지역 추정',
+        usage: '숙박시설(모텔)',
+        source: '당근부동산',
+        sourceUrl: 'https://realty.daangn.com/articles/4756700',
+        legal: '지번 확보 후 건축물대장(위반건축물·주차대수) 및 기존 영업승계·소방 완비증명서 여부 확인 필수.',
+        highlight: '금암동 터미널·MICE 개발 수혜권 24객실 보유. 12~13억대 네고 시 현금흐름·자산방어력 우수.',
+        photos: []
+      },
+      {
+        id: 'urg-1',
+        type: 'urgent',
+        exactPin: false,
+        recBadge: '🔎 가격 협상 관망',
+        recTone: 'wait',
+        advisorComment: '전주역세권 324평 대형 입지는 우수하나 호가 15억은 인근 경매(우아동3가 748-55) 대비 메리트가 떨어집니다. 지번 확인 후 대지 지분과 건물 연식이 뛰어나고 12억 이하 급매 조정 시에만 검토하세요.',
+        title: '우아동3가 전주역 인근 모텔·호텔 통매매',
+        caseNo: '당근 #2631923',
+        address: '전주시 덕진구 우아동3가 (상세 지번 미확정 · 위치 보정 필요)',
+        lat: 35.8492,
+        lng: 127.1592,
+        appraisal: 18.0,
+        price: 15.0,
+        dropRate: '급매',
+        auctionDate: '상시 협의',
+        landArea: 410.0,
+        buildArea: 1071.3,
+        rooms: 30,
+        floors: '중형 단독 숙박건물',
+        zone: '상업지역 추정',
+        usage: '숙박시설(모텔·호텔)',
+        source: '당근부동산',
+        sourceUrl: 'https://realty.daangn.com/articles/2631923',
+        legal: '당근 매물은 동 단위 공개. 중개사·집주인 채팅으로 지번 확보 후 건축물대장·등기부 확인 및 하단 [위치 보정]에 주소 복붙.',
+        highlight: '전주역세권 전용 324평 대형 숙박매물. 독립형 벙커호텔 30실급 규모화 가능.',
+        photos: []
+      },
+      {
+        id: 'auc-3',
+        type: 'auction',
+        exactPin: true,
+        recBadge: '⚠️ 2회 유찰 후 검토',
+        recTone: 'wait',
+        advisorComment: '연 302평 대형+승강기+등기 청정은 매력적이나, ‘무단증축 위반건축물’ 등재로 대출(LTV) 제한 및 이행강제금 리스크가 있습니다. 12/07 신건(9.11억)은 반드시 패스하고, 2회 유찰(4.5억대) 이하에서 위반 원상복구비를 뺀 가격으로만 진입하세요.',
+        title: '우아동2가 925-9 아중지구 B1~5층 숙박건물',
+        caseNo: '2026타경352',
+        address: '전북특별자치도 전주시 덕진구 우아동2가 925-9 (아중4길 10-8)',
+        lat: 35.8315,
+        lng: 127.1738,
+        appraisal: 9.1132,
+        price: 9.1132,
+        dropRate: '100% (신건)',
+        auctionDate: '2026-12-07',
+        landArea: 269.9,
+        buildArea: 997.2,
+        rooms: 30,
+        floors: '지하1층 ~ 지상5층 (승강기 유)',
+        zone: '일반상업지역 · 지구단위계획(아중)',
+        usage: '숙박시설 (현 아중안마)',
+        source: '리치고 경매',
+        sourceUrl: 'https://m.richgo.ai/auctionMobile/C61FFDOC',
+        legal: '말소기준 2001-09-14 근저당(등기 청정). 단, 건축물대장 무단증축 위반건축물 등재 및 현황조사상 임차인 2명(이OO·백OO) 확인 필수.',
+        highlight: '연면적 302평 대형·승강기 보유. 위반건축물 이행강제금 원상복구비 반영 후 1~2회 유찰 시(6.38억~4.47억) 검토.',
+        photos: []
+      },
+      {
+        id: 'auc-4',
+        type: 'auction',
+        exactPin: true,
+        recBadge: '⚠️ 용도변경 주의',
+        recTone: 'caution',
+        advisorComment: '대지 129평은 좋으나 건축물 용도가 ‘근린생활시설’입니다. 숙박업 용도변경 시 주차장·정화조 증설과 학교거리(200m) 심사를 통과해야 하므로, 사전 건축사 검토 없이는 입찰 비추천입니다.',
+        title: '우아동2가 932-7 아중지구 대로변 3층 근린시설',
+        caseNo: '2026타경30119',
+        address: '전북특별자치도 전주시 덕진구 우아동2가 932-7',
+        lat: 35.82998,
+        lng: 127.17504,
+        appraisal: 10.9411,
+        price: 7.6588,
+        dropRate: '70% (1회 유찰)',
+        auctionDate: '진행중',
+        landArea: 425.8,
+        buildArea: 582.25,
+        rooms: 18,
+        floors: '지상 3층',
+        zone: '일반상업지역 · 아중지구',
+        usage: '근린생활시설',
+        source: '리치고 경매',
+        sourceUrl: 'https://m.richgo.ai/auctionMobile/C95VELCZ',
+        legal: '선순위 임차인 인수금 약 3,000만 원 변수 존재. 근린시설이므로 숙박업 용도변경 가능 여부(주차·정화조·학교거리) 입찰 전 필수 확인.',
+        highlight: '대지 129평 넓은 부지 + 1회 유찰 7.66억. 숙박 용도변경 가능 확인 시 신축급 벙커호텔 부지로 우수.',
+        photos: []
+      },
+      {
+        id: 'urg-4',
+        type: 'urgent',
+        exactPin: false,
+        hanokZone: true,
+        recBadge: '⛔ 컨셉 제약 (한옥권)',
+        recTone: 'caution',
+        advisorComment: '한옥마을 외국인 수요(숙박률 74%)는 최강이나, 지구단위계획(한옥 외관·증축 규제) 때문에 일본식 모던 벙커 컨셉 구현이 어렵고 31평 소규모라 매각 차익 한계가 뚜렷해 후순위입니다.',
+        title: '풍남동3가 한옥마을 숙박건물 성업중',
+        caseNo: '당근 #4128741',
+        address: '전주시 완산구 풍남동3가 (상세 지번 미확정 · 위치 보정 필요)',
+        lat: 35.8148,
+        lng: 127.1526,
+        appraisal: 8.5,
+        price: 7.0,
+        dropRate: '급매',
+        auctionDate: '상시 협의',
+        landArea: 105.0,
+        buildArea: 102.5,
+        rooms: 6,
+        floors: '단독 숙박건물 (전용 31평)',
+        zone: '한옥마을 지구단위계획 확인 필수',
+        usage: '숙박시설(한옥숙박 성업중)',
+        source: '당근부동산',
+        sourceUrl: 'https://realty.daangn.com/articles/4128741',
+        legal: '한옥마을 지구단위계획(외관·간판·증축 제한) 적용 여부 확인 필수. 인테리어 콘셉트(한옥+모던 벙커 퓨전) 검토.',
+        highlight: '외국인 숙박률 74% 핵심 상권. 기존 숙박 영업 중이라 인허가 승계 리스크 최소화.',
+        photos: []
+      }
+    ];
+
+    const DEMAND_HUBS = [
+      { name: '전주 한옥마을', desc: '외국인 관광객 체류 숙박률 74% 최상위 관광 거점', lat: 35.8152, lng: 127.1528, labelPos: 'bottom-right' },
+      { name: '객리단길 상권', desc: '2030 유동인구·야간 F&B 콘텐츠 밀집 핵심 상권', lat: 35.8178, lng: 127.1435, labelPos: 'bottom-left' },
+      { name: '옛 종합경기장 MICE', desc: '컨벤션·백화점·호텔 MICE 복합단지 개발 직접 수혜', lat: 35.8398, lng: 127.1292, labelPos: 'left' },
+      { name: '전주역 (KTX)', desc: 'KTX 전라선 관문 · 철도 관광객 및 비즈니스 출장 유입', lat: 35.8498, lng: 127.1618, labelPos: 'top-right' },
+      { name: '서부신시가지', desc: '전북도청·관공서·전주 최저 공실률 상업 비즈니스 거점', lat: 35.8155, lng: 127.1072, labelPos: 'top' }
+    ];
+
+    const LEGAL_CHECKLIST_ITEMS = [
+      { key: 'usage', label: '건축물대장 숙박용도 확인 (근생·주택 불법 개조 금지)' },
+      { key: 'fire', label: '소방서 방염·스프링클러·기계환기 기준 사전검토' },
+      { key: 'school', label: '교육환경보호구역(학교 경계 200m) 숙박업 제한 확인' },
+      { key: 'rights', label: '등기부 말소기준권리·임차인 대항력·위반건축물 확인' }
+    ];
+
+    const STORAGE_KEYS = {
+      PROPS: 'jb_real_v8_properties',
+      FAVS: 'jb_real_v8_favorites',
+      MEMOS: 'jb_real_v8_memos',
+      LEGAL: 'jb_real_v8_legal'
+    };
+
+    // =========================================================================
+    // 2. 상태 관리 및 영속화
+    // =========================================================================
+    function safeLoadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function savePropertiesToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.PROPS, JSON.stringify(allProperties));
+      } catch (e) {
+        showToast('브라우저 저장 용량이 부족합니다. 일부 사진을 삭제하거나 JSON으로 백업해 주세요.');
+      }
+    }
+
+    let allProperties = safeLoadJSON(STORAGE_KEYS.PROPS, null);
+    if (!Array.isArray(allProperties) || allProperties.length === 0) {
+      const prevV7 = safeLoadJSON('jb_real_v7_properties', null);
+      allProperties = JSON.parse(JSON.stringify(DEFAULT_PROPERTIES));
+      if (Array.isArray(prevV7)) {
+        prevV7.forEach(oldP => {
+          const match = allProperties.find(np => np.id === oldP.id);
+          if (match) {
+            if (Array.isArray(oldP.photos) && oldP.photos.length > 0) match.photos = oldP.photos;
+            if (oldP.exactPin && !match.exactPin) {
+              match.lat = oldP.lat;
+              match.lng = oldP.lng;
+              match.address = oldP.address;
+              match.exactPin = true;
+            }
+          } else if (String(oldP.id || '').startsWith('custom-')) {
+            allProperties.push(oldP);
+          }
+        });
+      }
+      savePropertiesToStorage();
+    }
+
+    let state = {
+      selectedId: allProperties[0] ? allProperties[0].id : null,
+      mainViewMode: 'map',     // 'map' | 'gallery'
+      rightTab: 'detail',      // 'detail' | 'list'
+      globalFilter: 'all',     // 'all' | 'hanok' | 'auction' | 'urgent' | 'fav'
+      sortBy: 'default',       // 'default' | 'favFirst' | 'priceAsc' | 'pyeongAsc'
+      showHubs: true,
+      favorites: safeLoadJSON(STORAGE_KEYS.FAVS, ['auc-hanok-1', 'auc-hanok-2', 'auc-2', 'auc-1', 'urg-2']),
+      memos: safeLoadJSON(STORAGE_KEYS.MEMOS, safeLoadJSON('jb_real_v7_memos', {})),
+      checkedLegal: safeLoadJSON(STORAGE_KEYS.LEGAL, safeLoadJSON('jb_real_v7_legal', {})),
+      activeMapMode: 'road',
+      consecutiveTileErrors: 0,
+      fallbackTriggered: false,
+      pinAdjustMode: null,     // null | 'detail' | 'modal'
+      pinBackupCoords: null,
+      activePhotoIdx: 0,
+      miniSatMode: 'hybrid',
+      pendingDeleteId: null,
+      lastDeleted: null,
+      trash: [],
+      pendingModalPhotos: [],
+      resetConfirmPending: false,
+      calc: {
+        buyPrice: 6.21,
+        remodelCost: 7.2,
+        rooms: 22,
+        adr: 11,
+        occ: 65,
+        opex: 38,
+        ltv: 65,
+        rate: 4.8,
+        capRate: 6.5
+      }
+    };
+
+    // 지도 전역 변수
+    let map = null;
+    let miniSatMap = null;
+    let currentTileLayer = null;
+    let vectorOverlayGroup = null;
+    let propertyLayerGroup = null;
+    let hubLayerGroup = null;
+    let markerRegistry = {};
+
+    // =========================================================================
+    // 3. 초기화 및 이벤트 바인딩
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        initMap();
+        updateGlobalFilterChips();
+        updateTrashBadge();
+        renderMapMarkers();
+        renderHubMarkers();
+
+        if (allProperties.length > 0) {
+          selectProperty(state.selectedId || allProperties[0].id, false);
+        } else {
+          renderQuickSelectStrip();
+          renderPropertyList();
+          renderPropertyDetail();
+          updateMapFloatingInfo(null);
+        }
+        renderGalleryView();
+        syncAllCalcUI();
+        lucide.createIcons();
+
+        // 전역 이미지 붙여넣기(Ctrl+V) 리스너
+        document.addEventListener('paste', handleGlobalPasteImage);
+
+        // 드롭다운 외부 클릭 시 닫기
+        document.addEventListener('click', (e) => {
+          const wrap = document.getElementById('backupMenuWrap');
+          const menu = document.getElementById('backupMenu');
+          if (wrap && menu && !wrap.contains(e.target)) {
+            menu.classList.add('hidden');
+          }
+        });
+
+        // ESC 키로 모달·핀 보정 취소
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeLightbox();
+            closeUrlPhotoModal();
+            closeDeleteConfirmModal();
+            closePropertyModal();
+            if (state.pinAdjustMode) stopPinAdjustMode(false);
+          }
+        });
+      } catch (err) {
+        console.error('대시보드 초기화 오류:', err);
+        showToast('초기화 중 일부 오류가 발생했습니다. 페이지를 새로고침해 주세요.');
+      }
+    });
+
+    // =========================================================================
+    // 4. Leaflet 지도 초기화 · 4종 지도 모드 · 자체 벡터 권역도
+    // =========================================================================
+    function initMap() {
+      map = L.map('map', {
+        center: [35.8330, 127.1450],
+        zoom: 13,
+        minZoom: 11,
+        maxZoom: 20,
+        zoomControl: true
+      });
+
+      propertyLayerGroup = L.layerGroup().addTo(map);
+      hubLayerGroup = L.layerGroup().addTo(map);
+      vectorOverlayGroup = buildVectorOverlay();
+
+      switchMapMode('road');
+
+      // 줌 레벨 표시 업데이트
+      map.on('zoomend', () => {
+        const badge = document.getElementById('zoomBadge');
+        if (badge) {
+          badge.innerHTML = `<i data-lucide="zoom-in" class="w-3.5 h-3.5 text-amber-300"></i><span>Zoom ${map.getZoom()}</span>`;
+          lucide.createIcons();
+        }
+      });
+
+      // 지도 클릭: 핀 정밀 보정 또는 모달 좌표 선택
+      map.on('click', (e) => {
+        const lat = Number(e.latlng.lat.toFixed(5));
+        const lng = Number(e.latlng.lng.toFixed(5));
+
+        if (state.pinAdjustMode === 'detail') {
+          const p = allProperties.find(x => x.id === state.selectedId);
+          if (!p) return;
+          p.lat = lat;
+          p.lng = lng;
+          const marker = markerRegistry[p.id];
+          if (marker) marker.setLatLng([lat, lng]);
+          showToast(`임시 이동됨 (${lat}, ${lng}) — [위치 확정]을 눌러 저장하세요.`);
+        } else if (state.pinAdjustMode === 'modal') {
+          document.getElementById('fLat').value = lat;
+          document.getElementById('fLng').value = lng;
+          document.getElementById('fExactPin').checked = true;
+          state.pinAdjustMode = null;
+          document.getElementById('pinAdjustBanner').classList.add('hidden');
+          document.getElementById('map').classList.remove('picking-coords');
+          const modal = document.getElementById('propertyModal');
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          showToast(`좌표 선택 완료 (${lat}, ${lng})`);
+        }
+      });
+    }
+
+    function switchMapMode(mode) {
+      state.activeMapMode = mode;
+      state.consecutiveTileErrors = 0;
+
+      if (currentTileLayer) {
+        map.removeLayer(currentTileLayer);
+        currentTileLayer = null;
+      }
+      if (map.hasLayer(vectorOverlayGroup)) {
+        map.removeLayer(vectorOverlayGroup);
+      }
+
+      const mapEl = document.getElementById('map');
+
+      if (mode === 'vector') {
+        mapEl.style.background = '#f1f5f9';
+        vectorOverlayGroup.addTo(map);
+      } else {
+        mapEl.style.background = '#e2e8f0';
+        let url = 'https://mt1.google.com/vt/lyrs=m&hl=ko&x={x}&y={y}&z={z}';
+        let opts = { maxZoom: 20, attribution: 'Map data © Google' };
+
+        if (mode === 'hybrid') {
+          url = 'https://mt1.google.com/vt/lyrs=y&hl=ko&x={x}&y={y}&z={z}';
+        } else if (mode === 'terrain') {
+          url = 'https://mt1.google.com/vt/lyrs=p&hl=ko&x={x}&y={y}&z={z}';
+          opts = { maxNativeZoom: 15, maxZoom: 19, attribution: 'Terrain © Google' };
+        }
+
+        currentTileLayer = L.tileLayer(url, opts);
+        currentTileLayer.on('tileerror', () => {
+          state.consecutiveTileErrors += 1;
+          if (state.consecutiveTileErrors >= 4 && !state.fallbackTriggered) {
+            state.fallbackTriggered = true;
+            document.getElementById('fallbackNotice').classList.remove('hidden');
+            switchMapMode('vector');
+          }
+        });
+        currentTileLayer.on('tileload', () => {
+          state.consecutiveTileErrors = 0;
+        });
+        currentTileLayer.addTo(map);
+      }
+
+      ['road', 'hybrid', 'terrain', 'vector'].forEach(m => {
+        const btn = document.getElementById(`tileBtn-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'px-2.5 py-1.5 rounded-lg bg-slate-900 text-white shadow-sm transition';
+        } else {
+          btn.className = 'px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition';
+        }
+      });
+    }
+
+    function buildVectorOverlay() {
+      const group = L.layerGroup();
+
+      // 전주천 & 삼천
+      L.polyline([[35.802, 127.163], [35.814, 127.149], [35.826, 127.136], [35.840, 127.122], [35.858, 127.105]], {
+        color: '#38bdf8', weight: 6, opacity: 0.75
+      }).addTo(group);
+      L.polyline([[35.798, 127.125], [35.812, 127.118], [35.828, 127.114], [35.844, 127.110]], {
+        color: '#7dd3fc', weight: 4.5, opacity: 0.75
+      }).addTo(group);
+
+      // 주요 간선도로 (기린대로, 백제대로, 팔달로, 동부대로)
+      const roads = [
+        { name: '기린대로', pts: [[35.812, 127.155], [35.833, 127.138], [35.855, 127.120]], mid: [35.833, 127.138] },
+        { name: '백제대로', pts: [[35.812, 127.118], [35.836, 127.132], [35.850, 127.160]], mid: [35.843, 127.147] },
+        { name: '팔달로', pts: [[35.811, 127.148], [35.824, 127.143], [35.845, 127.127]], mid: [35.824, 127.143] },
+        { name: '동부대로', pts: [[35.815, 127.175], [35.835, 127.168], [35.858, 127.158]], mid: [35.835, 127.168] }
+      ];
+      roads.forEach(r => {
+        L.polyline(r.pts, { color: '#94a3b8', weight: 3.5, opacity: 0.85 }).addTo(group);
+        L.marker(r.mid, {
+          interactive: false,
+          icon: L.divIcon({ className: 'vec-label-wrapper', html: `<div class="vec-road-badge">${r.name}</div>` })
+        }).addTo(group);
+      });
+
+      // KTX 전라선
+      L.polyline([[35.862, 127.151], [35.8498, 127.1618], [35.830, 127.179], [35.810, 127.190]], {
+        color: '#0f172a', weight: 3, dashArray: '8 6', opacity: 0.75
+      }).addTo(group);
+      L.marker([35.855, 127.157], {
+        interactive: false,
+        icon: L.divIcon({ className: 'vec-label-wrapper', html: '<div class="vec-rail-badge">KTX 전라선</div>' })
+      }).addTo(group);
+
+      // 하천 라벨
+      L.marker([35.826, 127.136], {
+        interactive: false,
+        icon: L.divIcon({ className: 'vec-label-wrapper', html: '<div class="vec-river-label">전주천</div>' })
+      }).addTo(group);
+      L.marker([35.818, 127.116], {
+        interactive: false,
+        icon: L.divIcon({ className: 'vec-label-wrapper', html: '<div class="vec-river-label">삼천</div>' })
+      }).addTo(group);
+
+      // 구·동 라벨
+      [
+        { t: '덕진구', pos: [35.845, 127.136], cls: 'vec-gu-label' },
+        { t: '완산구', pos: [35.812, 127.130], cls: 'vec-gu-label' },
+        { t: '금암동', pos: [35.837, 127.132], cls: 'vec-dong-label' },
+        { t: '우아동3가', pos: [35.848, 127.156], cls: 'vec-dong-label' },
+        { t: '우아동2가(아중)', pos: [35.831, 127.174], cls: 'vec-dong-label' },
+        { t: '인후동1가', pos: [35.838, 127.154], cls: 'vec-dong-label' },
+        { t: '풍남동·한옥마을', pos: [35.814, 127.153], cls: 'vec-dong-label' },
+        { t: '고사동·객사', pos: [35.818, 127.143], cls: 'vec-dong-label' },
+        { t: '효자동·신시가지', pos: [35.816, 127.107], cls: 'vec-dong-label' }
+      ].forEach(item => {
+        L.marker(item.pos, {
+          interactive: false,
+          icon: L.divIcon({ className: 'vec-label-wrapper', html: `<div class="${item.cls}">${item.t}</div>` })
+        }).addTo(group);
+      });
+
+      // 수요거점 1km 반경원
+      DEMAND_HUBS.forEach(h => {
+        L.circle([h.lat, h.lng], {
+          radius: 900,
+          color: '#f59e0b',
+          weight: 1,
+          dashArray: '4 4',
+          fillColor: '#fef3c7',
+          fillOpacity: 0.14,
+          interactive: false
+        }).addTo(group);
+      });
+
+      return group;
+    }
+
+    function resetMapView() {
+      if (!map) return;
+      map.flyTo([35.8330, 127.1450], 13, { duration: 0.5 });
+    }
+
+    // =========================================================================
+    // 5. 마커 렌더링 · 수요거점 토글 · 필터링
+    // =========================================================================
+    function getFilteredProperties() {
+      let list = allProperties.filter(p => {
+        if (state.globalFilter === 'hanok') return Boolean(p.hanokZone);
+        if (state.globalFilter === 'auction') return p.type === 'auction';
+        if (state.globalFilter === 'urgent') return p.type === 'urgent';
+        if (state.globalFilter === 'fav') return state.favorites.includes(p.id);
+        return true;
+      });
+
+      if (state.sortBy === 'favFirst') {
+        list.sort((a, b) => (state.favorites.includes(b.id) ? 1 : 0) - (state.favorites.includes(a.id) ? 1 : 0));
+      } else if (state.sortBy === 'priceAsc') {
+        list.sort((a, b) => a.price - b.price);
+      } else if (state.sortBy === 'pyeongAsc') {
+        list.sort((a, b) => (a.price / (a.buildArea / 3.3058)) - (b.price / (b.buildArea / 3.3058)));
+      }
+      return list;
+    }
+
+    function renderMapMarkers() {
+      if (!propertyLayerGroup) return;
+      propertyLayerGroup.clearLayers();
+      markerRegistry = {};
+
+      const list = getFilteredProperties();
+      list.forEach(p => {
+        const isSelected = p.id === state.selectedId;
+        const typeCls = p.type === 'auction' ? 'auction' : `urgent ${p.exactPin ? '' : 'approx'}`;
+        const labelPrefix = p.type === 'auction' ? '경매' : '급매';
+        const pinIcon = p.exactPin ? '' : '⚠';
+
+        const icon = L.divIcon({
+          className: 'prop-pin-wrapper',
+          html: `<div class="prop-bubble ${typeCls} ${isSelected ? 'selected' : ''}">${pinIcon}${labelPrefix} ${formatPriceKR(p.price)}</div>`,
+          iconSize: [0, 0]
+        });
+
+        const marker = L.marker([p.lat, p.lng], {
+          icon,
+          zIndexOffset: isSelected ? 2000 : 500,
+          draggable: state.pinAdjustMode === 'detail' && isSelected
+        });
+
+        marker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          if (state.pinAdjustMode) return;
+          selectProperty(p.id, false);
+        });
+
+        marker.on('mouseover', () => marker.setZIndexOffset(2500));
+        marker.on('mouseout', () => marker.setZIndexOffset(p.id === state.selectedId ? 2000 : 500));
+
+        marker.on('dragend', (ev) => {
+          const pos = ev.target.getLatLng();
+          p.lat = Number(pos.lat.toFixed(5));
+          p.lng = Number(pos.lng.toFixed(5));
+          showToast(`핀 이동됨 (${p.lat}, ${p.lng}) — [위치 확정] 버튼을 누르세요.`);
+        });
+
+        marker.addTo(propertyLayerGroup);
+        markerRegistry[p.id] = marker;
+      });
+    }
+
+    function renderHubMarkers() {
+      if (!hubLayerGroup) return;
+      hubLayerGroup.clearLayers();
+      if (!state.showHubs) return;
+
+      DEMAND_HUBS.forEach(h => {
+        const icon = L.divIcon({
+          className: 'hub-pin-wrapper',
+          html: `
+            <div class="hub-pin-box">
+              <div class="hub-dot">★</div>
+              <div class="hub-label pos-${h.labelPos}">${escapeHtml(h.name)}</div>
+            </div>
+          `,
+          iconSize: [18, 18]
+        });
+
+        const m = L.marker([h.lat, h.lng], { icon, zIndexOffset: 200 });
+        m.bindPopup(`
+          <div class="text-xs space-y-1">
+            <div class="font-extrabold text-slate-900">★ ${escapeHtml(h.name)}</div>
+            <div class="text-slate-600 leading-snug">${escapeHtml(h.desc)}</div>
+          </div>
+        `);
+        m.addTo(hubLayerGroup);
+      });
+    }
+
+    function toggleHubsLayer() {
+      state.showHubs = !state.showHubs;
+      renderHubMarkers();
+      const btn = document.getElementById('chip-hubs');
+      if (btn) {
+        if (state.showHubs) {
+          btn.className = 'px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/50 hover:bg-amber-500/30 transition';
+          btn.textContent = `🗺️ 수요거점 ON (${DEMAND_HUBS.length})`;
+        } else {
+          btn.className = 'px-3 py-1 rounded-full bg-slate-700 text-slate-400 border border-slate-600 hover:text-white transition';
+          btn.textContent = `🗺️ 수요거점 OFF (${DEMAND_HUBS.length})`;
+        }
+      }
+    }
+
+    function setGlobalFilter(filter) {
+      state.globalFilter = filter;
+      updateGlobalFilterChips();
+      renderMapMarkers();
+      renderPropertyList();
+      renderGalleryView();
+      if (filter === 'hanok' && map) {
+        map.flyTo([35.8155, 127.1505], 14, { duration: 0.55 });
+      }
+    }
+
+    function updateGlobalFilterChips() {
+      const total = allProperties.length;
+      const hanokCnt = allProperties.filter(p => Boolean(p.hanokZone)).length;
+      const aucCnt = allProperties.filter(p => p.type === 'auction').length;
+      const urgCnt = allProperties.filter(p => p.type === 'urgent').length;
+      const favCnt = allProperties.filter(p => state.favorites.includes(p.id)).length;
+
+      const mapCfg = {
+        all: { label: `전체 (${total})`, active: 'bg-white text-slate-900 shadow-sm', idle: 'bg-slate-700 text-slate-200 hover:bg-slate-600' },
+        hanok: { label: `🏯 한옥마을·객사권 (${hanokCnt})`, active: 'bg-emerald-500 text-white shadow-sm', idle: 'bg-slate-700 text-emerald-300 hover:bg-emerald-600 hover:text-white' },
+        auction: { label: `🔴 리치고 경매 (${aucCnt})`, active: 'bg-rose-600 text-white shadow-sm', idle: 'bg-slate-700 text-slate-200 hover:bg-rose-600 hover:text-white' },
+        urgent: { label: `🟠 당근 급매 (${urgCnt})`, active: 'bg-orange-600 text-white shadow-sm', idle: 'bg-slate-700 text-slate-200 hover:bg-orange-600 hover:text-white' },
+        fav: { label: `⭐ 관심 매물 (${favCnt})`, active: 'bg-amber-400 text-slate-950 shadow-sm', idle: 'bg-slate-700 text-amber-300 hover:bg-amber-500 hover:text-slate-900' }
+      };
+
+      Object.keys(mapCfg).forEach(k => {
+        const el = document.getElementById(`chip-${k}`);
+        if (!el) return;
+        el.textContent = mapCfg[k].label;
+        el.className = `px-3 py-1 rounded-full transition ${state.globalFilter === k ? mapCfg[k].active : mapCfg[k].idle}`;
+      });
+    }
+
+    function syncSortAndRender(val) {
+      state.sortBy = val;
+      const s1 = document.getElementById('listSortSelect');
+      const s2 = document.getElementById('gallerySortSelect');
+      if (s1) s1.value = val;
+      if (s2) s2.value = val;
+      renderPropertyList();
+      renderGalleryView();
+    }
+
+    function setMainViewMode(mode) {
+      state.mainViewMode = mode;
+      const mapView = document.getElementById('mapWorkspaceView');
+      const galView = document.getElementById('galleryWorkspaceView');
+      const btnMap = document.getElementById('viewModeBtn-map');
+      const btnGal = document.getElementById('viewModeBtn-gallery');
+
+      if (mode === 'map') {
+        mapView.classList.remove('hidden');
+        galView.classList.add('hidden');
+        btnMap.className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition flex items-center gap-1.5';
+        btnGal.className = 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-1.5';
+        setTimeout(() => {
+          if (map) map.invalidateSize();
+          if (miniSatMap) miniSatMap.invalidateSize();
+        }, 120);
+      } else {
+        mapView.classList.add('hidden');
+        galView.classList.remove('hidden');
+        btnGal.className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition flex items-center gap-1.5';
+        btnMap.className = 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-1.5';
+        renderGalleryView();
+      }
+    }
+
+    function toggleBackupMenu() {
+      const menu = document.getElementById('backupMenu');
+      if (menu) menu.classList.toggle('hidden');
+    }
+
+    // =========================================================================
+    // 6. 매물 선택 · 플로팅 정보 · 카드 갤러리 뷰
+    // =========================================================================
+    function getRecBadgeClass(tone) {
+      if (tone === 'top') return 'bg-amber-400 text-slate-950';
+      if (tone === 'good') return 'bg-emerald-500 text-white';
+      if (tone === 'wait') return 'bg-slate-600 text-amber-200';
+      if (tone === 'caution') return 'bg-rose-600 text-white';
+      return 'bg-indigo-600 text-white';
+    }
+
+    function selectProperty(id, panToMap = false) {
+      const p = allProperties.find(item => item.id === id);
+      if (!p) return;
+
+      state.selectedId = p.id;
+      state.activePhotoIdx = 0;
+
+      // 계산기 자동 연동
+      const buildPyeong = p.buildArea / 3.3058;
+      state.calc.buyPrice = Number(p.price.toFixed(2));
+      state.calc.rooms = p.rooms;
+      state.calc.remodelCost = Number(((buildPyeong * 400) / 10000).toFixed(1));
+
+      renderMapMarkers();
+      renderQuickSelectStrip();
+      renderPropertyDetail();
+      renderPropertyList();
+      updateMapFloatingInfo(p);
+      syncAllCalcUI();
+
+      if (panToMap && map) {
+        const targetZoom = Math.max(map.getZoom(), p.exactPin ? 16 : 14);
+        map.flyTo([p.lat, p.lng], targetZoom, { duration: 0.5 });
+      }
+    }
+
+    function updateMapFloatingInfo(p) {
+      const el = document.getElementById('mapFloatingInfo');
+      if (!el) return;
+      if (!p) {
+        el.innerHTML = `<div class="text-slate-300 font-bold">등록된 매물이 없습니다. 상단 [+ 새 매물 추가]를 눌러주세요.</div>`;
+        return;
+      }
+      const buildPyeong = Math.round(p.buildArea / 3.3058);
+      const perRoomMan = Math.round((p.price * 10000) / Math.max(p.rooms, 1));
+      el.innerHTML = `
+        <div class="flex items-center gap-1.5 mb-1 flex-wrap">
+          ${p.recBadge ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${getRecBadgeClass(p.recTone)}">${escapeHtml(p.recBadge)}</span>` : ''}
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white ${p.type === 'auction' ? 'bg-rose-600' : 'bg-orange-600'}">${escapeHtml(p.source)}</span>
+          <span class="text-[10px] font-bold ${p.exactPin ? 'text-emerald-300' : 'text-amber-300'}">${p.exactPin ? '✓ 정확 위치' : '⚠ 동 임시핀'}</span>
+        </div>
+        <div class="font-extrabold text-white text-xs truncate">${escapeHtml(p.title)}</div>
+        <div class="text-[11px] text-slate-300 mt-0.5">
+          <strong class="text-amber-300">${formatPriceKR(p.price)}</strong> · 연 ${buildPyeong}평 · ${p.rooms}실 (실당 약 ${perRoomMan.toLocaleString()}만)
+        </div>
+      `;
+    }
+
+    function renderGalleryView() {
+      const grid = document.getElementById('galleryGrid');
+      const countBadge = document.getElementById('galleryCountBadge');
+      if (!grid) return;
+
+      const list = getFilteredProperties();
+      if (countBadge) countBadge.textContent = `${list.length}건`;
+
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+            <div class="text-sm font-extrabold text-slate-700">표시할 매물이 없습니다.</div>
+            <div class="flex items-center justify-center gap-2">
+              <button onclick="openPropertyModal(null)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">+ 새 매물 추가</button>
+              <button onclick="restoreDefaultPropertiesDirect()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">기본 실매물 13건 복원</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = list.map(p => {
+        const isSelected = p.id === state.selectedId;
+        const isFav = state.favorites.includes(p.id);
+        const buildPyeong = Math.round(p.buildArea / 3.3058);
+        const pyeongPrice = Math.round((p.price * 10000) / Math.max(buildPyeong, 1));
+        const hasPhoto = Array.isArray(p.photos) && p.photos.length > 0;
+        const thumbUrl = hasPhoto ? p.photos[0] : '';
+
+        return `
+          <div onclick="selectProperty('${p.id}', false); renderGalleryView();" class="bg-white rounded-2xl border overflow-hidden shadow-sm hover:shadow-md transition cursor-pointer flex flex-col ${isSelected ? 'border-indigo-500 ring-2 ring-indigo-500/25' : 'border-slate-200'}">
+            <div class="relative h-44 bg-slate-900 overflow-hidden flex items-center justify-center">
+              ${hasPhoto
+                ? `<img src="${thumbUrl}" alt="${escapeHtml(p.title)}" class="w-full h-full object-cover" />`
+                : `<div class="text-center p-4 space-y-1.5">
+                     <div class="w-10 h-10 mx-auto rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400">
+                       <i data-lucide="camera" class="w-5 h-5"></i>
+                     </div>
+                     <div class="text-[11px] font-bold text-slate-300">사진 미등록</div>
+                     <div class="text-[10px] text-slate-400">이 카드 선택 후 <span class="text-amber-300 font-bold">Ctrl+V</span> 복붙</div>
+                   </div>`
+              }
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1 flex-wrap">
+                ${p.recBadge ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold shadow ${getRecBadgeClass(p.recTone)}">${escapeHtml(p.recBadge)}</span>` : ''}
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold text-white shadow ${p.type === 'auction' ? 'bg-rose-600' : 'bg-orange-600'}">${escapeHtml(p.source)}</span>
+              </div>
+              <button onclick="toggleFavorite('${p.id}', event)" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-slate-900/75 hover:bg-slate-900 flex items-center justify-center ${isFav ? 'text-amber-400' : 'text-slate-300'} transition">
+                <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-amber-400' : ''}"></i>
+              </button>
+              <div class="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between text-[10px] font-bold">
+                <span class="px-2 py-0.5 rounded bg-slate-900/80 ${p.exactPin ? 'text-emerald-300' : 'text-amber-300'}">${p.exactPin ? '✓ 정확 위치' : '⚠ 동 임시위치'}</span>
+                ${hasPhoto ? `<span class="px-2 py-0.5 rounded bg-slate-900/80 text-white">📷 ${p.photos.length}장</span>` : ''}
+              </div>
+            </div>
+
+            <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
+              <div class="space-y-1">
+                <div class="text-xs font-extrabold text-slate-900 line-clamp-1">${escapeHtml(p.title)}</div>
+                <div class="text-[11px] text-slate-500 line-clamp-1">${escapeHtml(p.address)}</div>
+                <div class="flex items-baseline justify-between pt-1">
+                  <span class="text-base font-black ${p.type === 'auction' ? 'text-rose-600' : 'text-orange-600'}">${formatPriceKR(p.price)}</span>
+                  <span class="text-[11px] font-bold text-slate-500">연 ${buildPyeong}평 · 평당 ${pyeongPrice.toLocaleString()}만</span>
+                </div>
+                ${p.advisorComment ? `<p class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 rounded-lg p-2 line-clamp-2 leading-snug">${escapeHtml(p.advisorComment)}</p>` : ''}
+              </div>
+
+              <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5 text-[11px] font-bold">
+                <button onclick="selectProperty('${p.id}', true); setMainViewMode('map'); setRightTab('detail'); event.stopPropagation();" class="flex-1 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white transition">지도·상세 보기</button>
+                ${p.sourceUrl ? `<a href="${escapeHtml(p.sourceUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">원본</a>` : ''}
+                <button onclick="requestDeleteProperty('${p.id}', event)" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition">삭제</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 7. 우측 상세 패널 렌더링 (사진 갤러리 + 위성 미니맵 + 위치 보정 + 스펙 + 전문가 코멘트)
+    // =========================================================================
+    function renderPropertyDetail() {
+      const container = document.getElementById('view-detail');
+      if (!container) return;
+
+      if (miniSatMap) {
+        try { miniSatMap.remove(); } catch (e) { /* ignore */ }
+        miniSatMap = null;
+      }
+
+      const p = allProperties.find(item => item.id === state.selectedId);
+      if (!p) {
+        container.innerHTML = `
+          <div class="py-16 text-center space-y-3">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
+              <i data-lucide="inbox" class="w-6 h-6"></i>
+            </div>
+            <div class="text-sm font-extrabold text-slate-700">선택된 매물이 없습니다</div>
+            <p class="text-xs text-slate-500">새 매물을 등록하거나 기본 실매물 13건을 복원할 수 있습니다.</p>
+            <div class="flex items-center justify-center gap-2 pt-2">
+              <button onclick="openPropertyModal(null)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">+ 새 매물 추가</button>
+              <button onclick="restoreDefaultPropertiesDirect()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">기본 실매물 13건 복원</button>
+            </div>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      const isFav = state.favorites.includes(p.id);
+      const photos = Array.isArray(p.photos) ? p.photos : [];
+      if (state.activePhotoIdx >= photos.length) state.activePhotoIdx = Math.max(0, photos.length - 1);
+
+      const landPyeong = Math.round(p.landArea / 3.3058);
+      const buildPyeong = Math.round(p.buildArea / 3.3058);
+      const pyeongPriceMan = Math.round((p.price * 10000) / Math.max(buildPyeong, 1));
+      const perRoomMan = Math.round((p.price * 10000) / Math.max(p.rooms, 1));
+      const depositMan = Math.round(p.price * 1000);
+      const memoVal = state.memos[p.id] || '';
+
+      const sim1 = Number((p.price * 0.7).toFixed(2));
+      const sim2 = Number((p.price * 0.49).toFixed(2));
+      const nego1 = Number((p.price * 0.9).toFixed(2));
+      const nego2 = Number((p.price * 0.8).toFixed(2));
+
+      const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`;
+      const kakaoRoadviewUrl = `https://map.kakao.com/link/roadview/${p.lat},${p.lng}`;
+      const naverMapUrl = `https://map.naver.com/p/search/${encodeURIComponent(p.address.replace(/\(.*?\)/g, '').trim())}`;
+
+      container.innerHTML = `
+        <!-- 1. 헤더: 추천 배지 · 출처 · 사건번호 · 즐겨찾기 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${p.recBadge ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${getRecBadgeClass(p.recTone)}">${escapeHtml(p.recBadge)}</span>` : ''}
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold text-white ${p.type === 'auction' ? 'bg-rose-600' : 'bg-orange-600'}">${escapeHtml(p.source)}</span>
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700">${escapeHtml(p.caseNo)}</span>
+              <span class="px-2 py-0.5 rounded-md text-[10.5px] font-bold ${p.exactPin ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                ${p.exactPin ? '✓ 정확 위치' : '⚠ 동 임시핀'}
+              </span>
+            </div>
+            <button onclick="toggleFavorite('${p.id}', event)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-bold transition ${isFav ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'}">
+              <i data-lucide="star" class="w-3.5 h-3.5 ${isFav ? 'fill-amber-400 text-amber-400' : ''}"></i>
+              <span>${isFav ? '관심 저장됨' : '관심'}</span>
+            </button>
+          </div>
+
+          <h2 class="text-base font-black text-slate-900 leading-snug">${escapeHtml(p.title)}</h2>
+
+          <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-rose-500 shrink-0"></i>
+              <span class="text-slate-700 font-semibold truncate" title="${escapeHtml(p.address)}">${escapeHtml(p.address)}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="copyPlainText('${escapeHtml(p.address)}', '주소가 복사되었습니다.')" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 transition">복사</button>
+              ${p.sourceUrl ? `<a href="${escapeHtml(p.sourceUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-[11px] font-bold text-white transition">원본 ↗</a>` : ''}
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 사진 갤러리 / 고배율 위성 미니뷰 & 로드뷰 직통 -->
+        <div id="photoDropZone" ondragover="handlePhotoDragOver(event)" ondragleave="handlePhotoDragLeave(event)" ondrop="handlePhotoDrop(event)" class="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-2.5 space-y-2 transition">
+          <div class="relative w-full h-48 rounded-xl overflow-hidden bg-slate-900">
+            ${photos.length > 0 ? `
+              <img src="${photos[state.activePhotoIdx]}" onclick="openLightbox('${photos[state.activePhotoIdx]}')" alt="매물 사진" class="w-full h-full object-cover cursor-zoom-in" />
+              ${photos.length > 1 ? `
+                <button onclick="stepPhoto(-1)" class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-900/75 text-white flex items-center justify-center hover:bg-slate-900">‹</button>
+                <button onclick="stepPhoto(1)" class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-900/75 text-white flex items-center justify-center hover:bg-slate-900">›</button>
+              ` : ''}
+              <div class="absolute top-2 right-2 flex items-center gap-1">
+                <span class="px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold">${state.activePhotoIdx + 1} / ${photos.length}</span>
+                <button onclick="deletePhotoAt(${state.activePhotoIdx})" class="px-2 py-0.5 rounded-md bg-rose-600/90 hover:bg-rose-700 text-white text-[10px] font-bold">삭제</button>
+              </div>
+            ` : `
+              <div id="miniSatMap"></div>
+              <div class="absolute top-2 left-2 z-[400] bg-slate-900/85 text-white px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-white/15">
+                🛰️ 위성 미니뷰 (사진 복사 후 Ctrl+V 등록)
+              </div>
+              <div class="absolute top-2 right-2 z-[400] bg-white/95 p-0.5 rounded-lg shadow flex text-[10px] font-bold">
+                <button onclick="toggleMiniSatMode('hybrid')" class="px-2 py-0.5 rounded ${state.miniSatMode === 'hybrid' ? 'bg-slate-900 text-white' : 'text-slate-600'}">위성</button>
+                <button onclick="toggleMiniSatMode('road')" class="px-2 py-0.5 rounded ${state.miniSatMode === 'road' ? 'bg-slate-900 text-white' : 'text-slate-600'}">도로</button>
+              </div>
+            `}
+          </div>
+
+          ${photos.length > 1 ? `
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              ${photos.map((src, i) => `
+                <button onclick="setPhotoIdx(${i})" class="shrink-0 w-12 h-9 rounded-lg overflow-hidden border-2 ${i === state.activePhotoIdx ? 'border-indigo-600' : 'border-transparent opacity-70 hover:opacity-100'}">
+                  <img src="${src}" class="w-full h-full object-cover" />
+                </button>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <!-- 사진 추가 & 로드뷰 버튼 바 -->
+          <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold">
+            <div class="flex items-center gap-1.5">
+              <label class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i> 사진 업로드
+                <input type="file" accept="image/*" multiple class="hidden" onchange="handleDirectPhotoUpload(event)" />
+              </label>
+              <button onclick="openUrlPhotoModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 transition">
+                <i data-lucide="link" class="w-3.5 h-3.5"></i> URL
+              </button>
+            </div>
+            <div class="flex items-center gap-1">
+              <a href="${streetViewUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition">스트리트뷰</a>
+              <a href="${kakaoRoadviewUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition">카카오로드뷰</a>
+              <a href="${naverMapUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition">네이버지도</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 위치·주소 정밀 보정 박스 -->
+        <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs font-extrabold text-amber-950">
+            <span class="flex items-center gap-1.5"><i data-lucide="crosshair" class="w-3.5 h-3.5 text-amber-600"></i> 위치·주소 정밀 보정 (네이버·구글 링크 / 지번 복붙)</span>
+            <button onclick="startDetailPinAdjust()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">🎯 핀 직접 찍기</button>
+          </div>
+          <div class="flex gap-1.5">
+            <input id="locCorrectInput" type="text" placeholder="지번 주소 또는 네이버/구글 지도 공유 링크 붙여넣기..." class="flex-1 bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <button onclick="applyLocationCorrection()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 transition">적용</button>
+          </div>
+        </div>
+
+        <!-- 4. 가격 & 유찰가/네고가 원클릭 시뮬레이션 -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-end justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-bold text-slate-500">${p.type === 'auction' ? '현재 최저매각가격' : '현재 매매 호가'} (${escapeHtml(p.dropRate)})</div>
+              <div class="text-xl font-black ${p.type === 'auction' ? 'text-rose-600' : 'text-orange-600'} leading-tight mt-0.5">${formatPriceKR(p.price)}</div>
+            </div>
+            <div class="text-right text-[11px] text-slate-500 space-y-0.5">
+              <div>감정가/시세: <strong class="text-slate-800">${formatPriceKR(p.appraisal)}</strong></div>
+              <div>연면적 평단가: <strong class="text-indigo-700">${pyeongPriceMan.toLocaleString()}만/평</strong></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-200 text-[11px] font-bold">
+            <button onclick="applySimPrice(${p.price}, '현재가')" class="py-1.5 px-2 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-slate-800 hover:text-indigo-700 transition">
+              현재가 적용<br><span class="text-rose-600 font-black">${formatPriceKR(p.price)}</span>
+            </button>
+            ${p.type === 'auction' ? `
+              <button onclick="applySimPrice(${sim1}, '1회 유찰가(70%)')" class="py-1.5 px-2 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-slate-800 hover:text-indigo-700 transition">
+                1회 유찰 (70%)<br><span class="text-indigo-600 font-black">${formatPriceKR(sim1)}</span>
+              </button>
+              <button onclick="applySimPrice(${sim2}, '2회 유찰가(49%)')" class="py-1.5 px-2 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-slate-800 hover:text-indigo-700 transition">
+                2회 유찰 (49%)<br><span class="text-emerald-600 font-black">${formatPriceKR(sim2)}</span>
+              </button>
+            ` : `
+              <button onclick="applySimPrice(${nego1}, '10% 급매 네고')" class="py-1.5 px-2 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-slate-800 hover:text-indigo-700 transition">
+                -10% 네고<br><span class="text-indigo-600 font-black">${formatPriceKR(nego1)}</span>
+              </button>
+              <button onclick="applySimPrice(${nego2}, '20% 초급매 네고')" class="py-1.5 px-2 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-slate-800 hover:text-indigo-700 transition">
+                -20% 네고<br><span class="text-emerald-600 font-black">${formatPriceKR(nego2)}</span>
+              </button>
+            `}
+          </div>
+        </div>
+
+        <!-- 5. 건축물대장 8종 스펙 그리드 -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">대지면적</div>
+            <div class="font-bold text-slate-800 mt-0.5">${landPyeong}평 <span class="text-[10px] text-slate-400 font-normal">(${p.landArea}㎡)</span></div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">연면적</div>
+            <div class="font-bold text-slate-800 mt-0.5">${buildPyeong}평 <span class="text-[10px] text-slate-400 font-normal">(${p.buildArea}㎡)</span></div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">객실수 / 실당가</div>
+            <div class="font-bold text-slate-800 mt-0.5">${p.rooms}실 <span class="text-[10px] text-emerald-700 font-bold">(${perRoomMan.toLocaleString()}만)</span></div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">${p.type === 'auction' ? '매각기일 · 보증금' : '거래상태'}</div>
+            <div class="font-bold text-slate-800 mt-0.5 truncate" title="${escapeHtml(p.auctionDate)}">${escapeHtml(p.auctionDate)}</div>
+            ${p.type === 'auction' ? `<div class="text-[10px] text-rose-600 font-bold">보증금 약 ${depositMan.toLocaleString()}만</div>` : ''}
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">층수</div>
+            <div class="font-bold text-slate-800 mt-0.5 truncate" title="${escapeHtml(p.floors)}">${escapeHtml(p.floors)}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">주용도</div>
+            <div class="font-bold text-slate-800 mt-0.5 truncate" title="${escapeHtml(p.usage)}">${escapeHtml(p.usage)}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2 sm:col-span-2">
+            <div class="text-[10px] text-slate-400">용도지역</div>
+            <div class="font-bold text-slate-800 mt-0.5 truncate" title="${escapeHtml(p.zone)}">${escapeHtml(p.zone)}</div>
+          </div>
+        </div>
+
+        <!-- 6. 전문가 추천 코멘트 + 핵심 포인트 & 권리분석 브리핑 -->
+        ${p.advisorComment ? `
+          <div class="bg-slate-900 text-white border border-amber-400/50 rounded-xl p-3.5 space-y-1.5 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                <i data-lucide="award" class="w-4 h-4"></i> 부동산 전문가 추천 코멘트
+              </span>
+              ${p.recBadge ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${getRecBadgeClass(p.recTone)}">${escapeHtml(p.recBadge)}</span>` : ''}
+            </div>
+            <p class="text-[11.5px] text-slate-100 leading-relaxed">${escapeHtml(p.advisorComment)}</p>
+          </div>
+        ` : ''}
+
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-1">
+          <div class="text-xs font-extrabold text-emerald-800 flex items-center gap-1.5">
+            <i data-lucide="trending-up" class="w-4 h-4"></i> 핵심 투자 포인트
+          </div>
+          <p class="text-[11.5px] text-emerald-950 leading-relaxed">${escapeHtml(p.highlight)}</p>
+        </div>
+
+        <div class="bg-rose-50/85 border border-rose-200 rounded-xl p-3 space-y-2">
+          <div class="space-y-1">
+            <div class="text-xs font-extrabold text-rose-800 flex items-center gap-1.5">
+              <i data-lucide="shield-alert" class="w-4 h-4"></i> 권리분석 · 법률 리스크
+            </div>
+            <p class="text-[11.5px] text-rose-950 leading-relaxed">${escapeHtml(p.legal)}</p>
+          </div>
+          <div class="pt-2 border-t border-rose-200/80 space-y-1.5">
+            ${LEGAL_CHECKLIST_ITEMS.map(item => {
+              const chkKey = `${p.id}_${item.key}`;
+              const isChecked = Boolean(state.checkedLegal[chkKey]);
+              return `
+                <label class="flex items-start gap-2 text-[11px] text-slate-800 cursor-pointer leading-snug">
+                  <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleLegalCheck('${chkKey}', this.checked)" class="mt-0.5 rounded text-rose-600 focus:ring-rose-500" />
+                  <span class="${isChecked ? 'line-through text-slate-400' : ''}">${item.label}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- 7. 개인 메모 -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+            <span class="flex items-center gap-1.5"><i data-lucide="sticky-note" class="w-3.5 h-3.5 text-indigo-600"></i> 개인 임장·협상 메모 (자동 저장)</span>
+          </div>
+          <textarea rows="2" oninput="saveMemo('${p.id}', this.value)" placeholder="임장 소감, 중개사 통화 내용, 목표 입찰가 등을 기록하세요..." class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(memoVal)}</textarea>
+        </div>
+      `;
+
+      lucide.createIcons();
+      if (photos.length === 0) initMiniSatMap(p.lat, p.lng);
+    }
+
+    function initMiniSatMap(lat, lng) {
+      const el = document.getElementById('miniSatMap');
+      if (!el) return;
+      const zoom = state.miniSatMode === 'hybrid' ? 18 : 17;
+      const lyrs = state.miniSatMode === 'hybrid' ? 'y' : 'm';
+
+      miniSatMap = L.map('miniSatMap', {
+        center: [lat, lng], zoom, zoomControl: false, attributionControl: false
+      });
+      L.tileLayer(`https://mt1.google.com/vt/lyrs=${lyrs}&hl=ko&x={x}&y={y}&z={z}`, { maxZoom: 20 }).addTo(miniSatMap);
+      L.circleMarker([lat, lng], {
+        radius: 8, color: '#ffffff', weight: 2.5, fillColor: '#e11d48', fillOpacity: 1
+      }).addTo(miniSatMap);
+      setTimeout(() => { if (miniSatMap) miniSatMap.invalidateSize(); }, 100);
+    }
+
+    function toggleMiniSatMode(mode) {
+      state.miniSatMode = mode;
+      renderPropertyDetail();
+    }
+
+    // =========================================================================
+    // 8. 위치·주소 정밀 보정 엔진 (네이버/구글 URL 파싱 + Nominatim 지오코딩 + 핀 드래그)
+    // =========================================================================
+    function webMercatorToWgs84(x, y) {
+      const lng = (x / 20037508.34) * 180;
+      let lat = (y / 20037508.34) * 180;
+      lat = (180 / Math.PI) * (2 * Math.atan(Math.exp((lat * Math.PI) / 180)) - Math.PI / 2);
+      return { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+    }
+
+    function parseCoordinatesFromInput(raw) {
+      const text = raw.trim();
+
+      let m = text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]), label: '구글 지도 URL' };
+
+      m = text.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]), label: '구글 지도 URL' };
+
+      m = text.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]), label: '지도 좌표 URL' };
+
+      const lngM = text.match(/[?&]lng=(\d+\.\d+)/);
+      const latM = text.match(/[?&]lat=(\d+\.\d+)/);
+      if (latM && lngM) return { lat: parseFloat(latM[1]), lng: parseFloat(lngM[1]), label: '네이버 지도 URL' };
+
+      m = text.match(/c=(\d{7,8}(?:\.\d+)?),(\d{6,8}(?:\.\d+)?)/);
+      if (m) {
+        const wgs = webMercatorToWgs84(parseFloat(m[1]), parseFloat(m[2]));
+        if (wgs.lat > 33 && wgs.lat < 39 && wgs.lng > 124 && wgs.lng < 132) {
+          return { lat: wgs.lat, lng: wgs.lng, label: '네이버 지도 Mercator URL' };
+        }
+      }
+
+      m = text.match(/^(3[3-9]\.\d+)\s*[,\s]\s*(12[4-9]\.\d+|13[0-2]\.\d+)$/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]), label: '직접 입력 좌표' };
+
+      return null;
+    }
+
+    async function applyLocationCorrection() {
+      const inputEl = document.getElementById('locCorrectInput');
+      if (!inputEl) return;
+      const raw = inputEl.value.trim();
+      if (!raw) {
+        showToast('지번·도로명 주소 또는 네이버/구글 지도 URL을 붙여넣어 주세요.');
+        return;
+      }
+
+      const p = allProperties.find(x => x.id === state.selectedId);
+      if (!p) return;
+
+      const parsed = parseCoordinatesFromInput(raw);
+      if (parsed) {
+        p.lat = parsed.lat;
+        p.lng = parsed.lng;
+        p.exactPin = true;
+        savePropertiesToStorage();
+        renderMapMarkers();
+        selectProperty(p.id, true);
+        renderGalleryView();
+        showToast(`✅ ${parsed.label}로 정확 위치(${p.lat}, ${p.lng})가 확정되었습니다!`);
+        return;
+      }
+
+      showToast('주소 좌표를 검색 중입니다...');
+      try {
+        const query = raw.includes('전주') ? raw : `전북특별자치도 전주시 ${raw}`;
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          p.lat = Number(parseFloat(data[0].lat).toFixed(5));
+          p.lng = Number(parseFloat(data[0].lon).toFixed(5));
+          p.address = raw;
+          p.exactPin = true;
+          savePropertiesToStorage();
+          renderMapMarkers();
+          selectProperty(p.id, true);
+          renderGalleryView();
+          showToast('✅ 주소 지오코딩 완료! 정확 위치로 핀이 이동되었습니다.');
+        } else {
+          p.address = raw;
+          savePropertiesToStorage();
+          renderPropertyDetail();
+          showToast('자동 좌표 검색 결과가 없습니다. [🎯 핀 직접 찍기]로 건물 위치를 바로 찍어주세요!');
+          startDetailPinAdjust();
+        }
+      } catch (err) {
+        p.address = raw;
+        savePropertiesToStorage();
+        renderPropertyDetail();
+        showToast('지오코딩 연결이 제한되어 주소만 반영했습니다. [🎯 핀 직접 찍기]로 위치를 지정하세요.');
+        startDetailPinAdjust();
+      }
+    }
+
+    function startDetailPinAdjust() {
+      const p = allProperties.find(x => x.id === state.selectedId);
+      if (!p) return;
+      state.pinAdjustMode = 'detail';
+      state.pinBackupCoords = { lat: p.lat, lng: p.lng };
+
+      setMainViewMode('map');
+      map.flyTo([p.lat, p.lng], 17, { duration: 0.5 });
+
+      const marker = markerRegistry[p.id];
+      if (marker && marker.dragging) marker.dragging.enable();
+
+      document.getElementById('pinAdjustBannerText').innerHTML = `<i data-lucide="crosshair" class="w-4 h-4"></i> [${escapeHtml(p.title)}] 건물 지붕을 클릭하거나 핀을 드래그하세요`;
+      document.getElementById('pinAdjustBanner').classList.remove('hidden');
+      document.getElementById('map').classList.add('picking-coords');
+      lucide.createIcons();
+    }
+
+    function startModalCoordPick() {
+      state.pinAdjustMode = 'modal';
+      document.getElementById('propertyModal').classList.add('hidden');
+      document.getElementById('propertyModal').classList.remove('flex');
+      setMainViewMode('map');
+      document.getElementById('pinAdjustBannerText').innerHTML = `<i data-lucide="crosshair" class="w-4 h-4"></i> 새 매물의 정확한 위치를 지도에서 클릭하세요`;
+      document.getElementById('pinAdjustBanner').classList.remove('hidden');
+      document.getElementById('map').classList.add('picking-coords');
+      lucide.createIcons();
+    }
+
+    function stopPinAdjustMode(confirmSave) {
+      const mode = state.pinAdjustMode;
+      state.pinAdjustMode = null;
+      document.getElementById('pinAdjustBanner').classList.add('hidden');
+      document.getElementById('map').classList.remove('picking-coords');
+
+      if (mode === 'detail') {
+        const p = allProperties.find(x => x.id === state.selectedId);
+        if (!p) return;
+        const marker = markerRegistry[p.id];
+        if (marker && marker.dragging) marker.dragging.disable();
+
+        if (confirmSave) {
+          p.exactPin = true;
+          savePropertiesToStorage();
+          renderMapMarkers();
+          selectProperty(p.id, false);
+          renderGalleryView();
+          showToast(`✅ 정확 위치(${p.lat}, ${p.lng})가 확정 저장되었습니다!`);
+        } else if (state.pinBackupCoords) {
+          p.lat = state.pinBackupCoords.lat;
+          p.lng = state.pinBackupCoords.lng;
+          if (marker) marker.setLatLng([p.lat, p.lng]);
+          showToast('위치 이동을 취소했습니다.');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. 사진 갤러리 (Ctrl+V / 드래그앤드롭 / 업로드 / URL / 800px 자동 압축)
+    // =========================================================================
+    function compressImageToDataUrl(fileOrBlob, maxDim = 800, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(fileOrBlob);
+      });
+    }
+
+    async function addPhotoFilesToSelected(files) {
+      const p = allProperties.find(item => item.id === state.selectedId);
+      if (!p) return;
+      if (!Array.isArray(p.photos)) p.photos = [];
+
+      let added = 0;
+      for (const file of files) {
+        if (!file.type || !file.type.startsWith('image/')) continue;
+        try {
+          const dataUrl = await compressImageToDataUrl(file);
+          p.photos.push(dataUrl);
+          added++;
+        } catch (e) { /* skip */ }
+      }
+      if (added > 0) {
+        state.activePhotoIdx = p.photos.length - 1;
+        savePropertiesToStorage();
+        renderPropertyDetail();
+        renderPropertyList();
+        renderGalleryView();
+        showToast(`✅ 매물 사진 ${added}장이 등록되었습니다!`);
+      }
+    }
+
+    async function handleDirectPhotoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length > 0) await addPhotoFilesToSelected(files);
+      event.target.value = '';
+    }
+
+    async function handleGlobalPasteImage(event) {
+      const items = (event.clipboardData || window.clipboardData || {}).items;
+      if (!items) return;
+
+      const imageBlobs = [];
+      for (const item of items) {
+        if (item.type && item.type.indexOf('image/') === 0) {
+          const blob = item.getAsFile();
+          if (blob) imageBlobs.push(blob);
+        }
+      }
+      if (imageBlobs.length === 0) return;
+
+      event.preventDefault();
+      await addPhotoFilesToSelected(imageBlobs);
+    }
+
+    function handlePhotoDragOver(event) {
+      event.preventDefault();
+      const zone = document.getElementById('photoDropZone');
+      if (zone) zone.classList.add('drop-active');
+    }
+
+    function handlePhotoDragLeave(event) {
+      const zone = document.getElementById('photoDropZone');
+      if (zone) zone.classList.remove('drop-active');
+    }
+
+    async function handlePhotoDrop(event) {
+      event.preventDefault();
+      const zone = document.getElementById('photoDropZone');
+      if (zone) zone.classList.remove('drop-active');
+      const files = Array.from(event.dataTransfer.files || []);
+      if (files.length > 0) await addPhotoFilesToSelected(files);
+    }
+
+    function openUrlPhotoModal() {
+      const modal = document.getElementById('urlPhotoModal');
+      document.getElementById('imageUrlInput').value = '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeUrlPhotoModal() {
+      const modal = document.getElementById('urlPhotoModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleAddImageUrl(event) {
+      event.preventDefault();
+      const url = document.getElementById('imageUrlInput').value.trim();
+      if (!url) return;
+      const p = allProperties.find(item => item.id === state.selectedId);
+      if (!p) return;
+      if (!Array.isArray(p.photos)) p.photos = [];
+      p.photos.push(url);
+      state.activePhotoIdx = p.photos.length - 1;
+      savePropertiesToStorage();
+      closeUrlPhotoModal();
+      renderPropertyDetail();
+      renderPropertyList();
+      renderGalleryView();
+      showToast('✅ 이미지 URL이 등록되었습니다!');
+    }
+
+    function stepPhoto(delta) {
+      const p = allProperties.find(item => item.id === state.selectedId);
+      if (!p || !p.photos || p.photos.length <= 1) return;
+      state.activePhotoIdx = (state.activePhotoIdx + delta + p.photos.length) % p.photos.length;
+      renderPropertyDetail();
+    }
+
+    function setPhotoIdx(idx) {
+      state.activePhotoIdx = idx;
+      renderPropertyDetail();
+    }
+
+    function deletePhotoAt(idx) {
+      const p = allProperties.find(item => item.id === state.selectedId);
+      if (!p || !Array.isArray(p.photos)) return;
+      p.photos.splice(idx, 1);
+      state.activePhotoIdx = Math.max(0, state.activePhotoIdx - 1);
+      savePropertiesToStorage();
+      renderPropertyDetail();
+      renderPropertyList();
+      renderGalleryView();
+      showToast('사진을 삭제했습니다.');
+    }
+
+    function openLightbox(src) {
+      const modal = document.getElementById('lightboxModal');
+      document.getElementById('lightboxImg').src = src;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeLightbox() {
+      const modal = document.getElementById('lightboxModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 10. 우측 탭 / 빠른 전환 / 목록 / 즐겨찾기 / 메모
+    // =========================================================================
+    function setRightTab(tab) {
+      state.rightTab = tab;
+      const detailView = document.getElementById('view-detail');
+      const listView = document.getElementById('view-list');
+      const quickStrip = document.getElementById('quickSelectStrip');
+      const btnDetail = document.getElementById('rightTab-detail');
+      const btnList = document.getElementById('rightTab-list');
+
+      if (tab === 'detail') {
+        detailView.classList.remove('hidden');
+        listView.classList.add('hidden');
+        listView.classList.remove('flex');
+        quickStrip.classList.remove('hidden');
+        btnDetail.className = 'py-2 rounded-lg bg-white text-slate-900 shadow-sm transition flex items-center justify-center gap-1.5';
+        btnList.className = 'py-2 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+        if (miniSatMap) setTimeout(() => miniSatMap.invalidateSize(), 80);
+      } else {
+        detailView.classList.add('hidden');
+        listView.classList.remove('hidden');
+        listView.classList.add('flex');
+        quickStrip.classList.add('hidden');
+        btnList.className = 'py-2 rounded-lg bg-white text-slate-900 shadow-sm transition flex items-center justify-center gap-1.5';
+        btnDetail.className = 'py-2 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+        renderPropertyList();
+      }
+    }
+
+    function toggleFavorite(id, event) {
+      if (event) event.stopPropagation();
+      const idx = state.favorites.indexOf(id);
+      if (idx > -1) { state.favorites.splice(idx, 1); showToast('관심 매물에서 해제했습니다.'); }
+      else { state.favorites.push(id); showToast('⭐ 관심 매물로 저장했습니다.'); }
+      localStorage.setItem(STORAGE_KEYS.FAVS, JSON.stringify(state.favorites));
+      updateGlobalFilterChips();
+      renderQuickSelectStrip();
+      renderPropertyList();
+      renderGalleryView();
+      if (state.selectedId === id) renderPropertyDetail();
+    }
+
+    function renderQuickSelectStrip() {
+      const strip = document.getElementById('quickSelectStrip');
+      if (!strip) return;
+      strip.innerHTML = allProperties.map(p => {
+        const isSelected = p.id === state.selectedId;
+        const isFav = state.favorites.includes(p.id);
+        const dotColor = p.type === 'auction' ? 'bg-rose-500' : 'bg-orange-500';
+        const shortName = p.title.split(' ')[0];
+        return `
+          <button onclick="selectProperty('${p.id}', true)" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${isSelected ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'}">
+            <span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span>
+            <span>${escapeHtml(shortName)} ${formatPriceKR(p.price)}</span>
+            ${isFav ? '<span class="text-amber-400">★</span>' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderPropertyList() {
+      const container = document.getElementById('propertyList');
+      if (!container) return;
+      const list = getFilteredProperties();
+      document.getElementById('listCountText').textContent = list.length;
+      document.getElementById('rightListCount').textContent = list.length;
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">조건에 맞는 매물이 없습니다.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(p => {
+        const isSelected = p.id === state.selectedId;
+        const isFav = state.favorites.includes(p.id);
+        const buildPyeong = Math.round(p.buildArea / 3.3058);
+        const photoCount = Array.isArray(p.photos) ? p.photos.length : 0;
+
+        return `
+          <div onclick="selectProperty('${p.id}', true); setRightTab('detail');" class="cursor-pointer rounded-xl p-3 border transition-all ${isSelected ? 'bg-white border-indigo-500 ring-2 ring-indigo-500/20 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 mb-1 flex-wrap">
+                  ${p.recBadge ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${getRecBadgeClass(p.recTone)}">${escapeHtml(p.recBadge)}</span>` : ''}
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white ${p.type === 'auction' ? 'bg-rose-600' : 'bg-orange-600'}">${escapeHtml(p.source)}</span>
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${p.exactPin ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}">${p.exactPin ? '✓ 정확' : '⚠ 임시'}</span>
+                  ${photoCount > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">📷 ${photoCount}</span>` : ''}
+                </div>
+                <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(p.title)}</div>
+                <div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(p.address)}</div>
+              </div>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button onclick="toggleFavorite('${p.id}', event)" class="p-1 rounded hover:bg-slate-100 ${isFav ? 'text-amber-400' : 'text-slate-300'}" title="관심 매물 토글">
+                  <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-amber-400' : ''}"></i>
+                </button>
+                <button onclick="requestDeleteProperty('${p.id}', event)" class="p-1 rounded hover:bg-rose-50 text-slate-300 hover:text-rose-600 transition" title="이 매물 삭제">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+            <div class="mt-2 flex items-center justify-between text-[11px] pt-2 border-t border-slate-100">
+              <span class="text-slate-500 font-medium">연 ${buildPyeong}평 · ${p.rooms}실 · ${escapeHtml(p.dropRate)}</span>
+              <span class="text-sm font-black ${p.type === 'auction' ? 'text-rose-600' : 'text-orange-600'}">${formatPriceKR(p.price)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function toggleLegalCheck(key, checked) {
+      state.checkedLegal[key] = checked;
+      localStorage.setItem(STORAGE_KEYS.LEGAL, JSON.stringify(state.checkedLegal));
+      renderPropertyDetail();
+    }
+
+    function saveMemo(id, text) {
+      state.memos[id] = text;
+      localStorage.setItem(STORAGE_KEYS.MEMOS, JSON.stringify(state.memos));
+    }
+
+    // =========================================================================
+    // 10-2. 매물 삭제 / 실행 취소(Undo) / 휴지통 복구
+    // =========================================================================
+    function updateTrashBadge() {
+      const badge = document.getElementById('trashCountBadge');
+      if (badge) badge.textContent = state.trash.length;
+    }
+
+    function requestDeleteProperty(id, event) {
+      if (event) event.stopPropagation();
+      const p = allProperties.find(item => item.id === id);
+      if (!p) {
+        showToast('삭제할 매물이 없습니다.');
+        return;
+      }
+      state.pendingDeleteId = id;
+      document.getElementById('deleteTargetTitle').textContent = `[${p.source}] ${p.title}`;
+      const modal = document.getElementById('deleteConfirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeDeleteConfirmModal() {
+      state.pendingDeleteId = null;
+      const modal = document.getElementById('deleteConfirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmDeleteProperty() {
+      const id = state.pendingDeleteId;
+      closeDeleteConfirmModal();
+      if (!id) return;
+
+      const idx = allProperties.findIndex(item => item.id === id);
+      if (idx === -1) return;
+
+      const [removed] = allProperties.splice(idx, 1);
+      const wasFav = state.favorites.includes(id);
+      const prevMemo = state.memos[id] || '';
+
+      state.favorites = state.favorites.filter(fid => fid !== id);
+      delete state.memos[id];
+
+      const record = { prop: removed, index: idx, wasFav, prevMemo };
+      state.lastDeleted = record;
+      state.trash.push(record);
+      updateTrashBadge();
+
+      savePropertiesToStorage();
+      localStorage.setItem(STORAGE_KEYS.FAVS, JSON.stringify(state.favorites));
+      localStorage.setItem(STORAGE_KEYS.MEMOS, JSON.stringify(state.memos));
+
+      updateGlobalFilterChips();
+      renderMapMarkers();
+
+      if (allProperties.length > 0) {
+        if (state.selectedId === id) {
+          selectProperty(allProperties[0].id, false);
+        } else {
+          renderQuickSelectStrip();
+          renderPropertyList();
+          renderPropertyDetail();
+        }
+      } else {
+        state.selectedId = null;
+        renderQuickSelectStrip();
+        renderPropertyList();
+        renderPropertyDetail();
+        updateMapFloatingInfo(null);
+      }
+      renderGalleryView();
+
+      showToast(`'${removed.title}' 매물이 삭제되었습니다.`, {
+        duration: 6000,
+        actionLabel: '실행 취소',
+        onAction: () => undoLastDelete()
+      });
+    }
+
+    function undoLastDelete() {
+      if (!state.lastDeleted) return;
+      const rec = state.lastDeleted;
+      state.lastDeleted = null;
+      state.trash = state.trash.filter(t => t.prop.id !== rec.prop.id);
+      updateTrashBadge();
+
+      const insertIdx = Math.min(rec.index, allProperties.length);
+      allProperties.splice(insertIdx, 0, rec.prop);
+      if (rec.wasFav && !state.favorites.includes(rec.prop.id)) state.favorites.push(rec.prop.id);
+      if (rec.prevMemo) state.memos[rec.prop.id] = rec.prevMemo;
+
+      savePropertiesToStorage();
+      localStorage.setItem(STORAGE_KEYS.FAVS, JSON.stringify(state.favorites));
+      localStorage.setItem(STORAGE_KEYS.MEMOS, JSON.stringify(state.memos));
+
+      updateGlobalFilterChips();
+      renderMapMarkers();
+      selectProperty(rec.prop.id, false);
+      renderGalleryView();
+      showToast(`✅ '${rec.prop.title}' 매물이 복구되었습니다.`);
+    }
+
+    function restoreAllFromTrash() {
+      if (state.trash.length === 0) {
+        showToast('휴지통에 복구할 매물이 없습니다.');
+        return;
+      }
+      let restoredCount = 0;
+      let lastId = null;
+      while (state.trash.length > 0) {
+        const rec = state.trash.pop();
+        if (!allProperties.some(p => p.id === rec.prop.id)) {
+          allProperties.push(rec.prop);
+          if (rec.wasFav && !state.favorites.includes(rec.prop.id)) state.favorites.push(rec.prop.id);
+          if (rec.prevMemo) state.memos[rec.prop.id] = rec.prevMemo;
+          lastId = rec.prop.id;
+          restoredCount++;
+        }
+      }
+      state.lastDeleted = null;
+      updateTrashBadge();
+      savePropertiesToStorage();
+      localStorage.setItem(STORAGE_KEYS.FAVS, JSON.stringify(state.favorites));
+      localStorage.setItem(STORAGE_KEYS.MEMOS, JSON.stringify(state.memos));
+
+      updateGlobalFilterChips();
+      renderMapMarkers();
+      if (lastId) selectProperty(lastId, false);
+      renderGalleryView();
+      showToast(`♻️ 휴지통에서 ${restoredCount}건의 매물을 복구했습니다.`);
+    }
+
+    function restoreDefaultPropertiesDirect() {
+      allProperties = JSON.parse(JSON.stringify(DEFAULT_PROPERTIES));
+      state.favorites = ['auc-hanok-1', 'auc-hanok-2', 'auc-2', 'auc-1', 'urg-2'];
+      state.trash = [];
+      state.lastDeleted = null;
+      updateTrashBadge();
+      savePropertiesToStorage();
+      localStorage.setItem(STORAGE_KEYS.FAVS, JSON.stringify(state.favorites));
+      updateGlobalFilterChips();
+      renderMapMarkers();
+      selectProperty(allProperties[0].id, false);
+      renderGalleryView();
+      showToast('✅ 기본 실매물 13건이 복원되었습니다.');
+    }
+
+    function applySimPrice(priceVal, label) {
+      state.calc.buyPrice = Number(priceVal);
+      syncAllCalcUI();
+      showToast(`${label} (${formatPriceKR(priceVal)})이 수익률 계산기에 반영되었습니다.`);
+      scrollToCalculator();
+    }
+
+    function scrollToCalculator() {
+      const el = document.getElementById('calculatorSection');
+      if (!el) return;
+      document.getElementById('calculatorBody').classList.remove('hidden');
+      document.getElementById('calcToggleBtn').textContent = '접기';
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      el.classList.remove('calc-highlight');
+      void el.offsetWidth;
+      el.classList.add('calc-highlight');
+    }
+
+    function toggleCalculatorBody() {
+      const body = document.getElementById('calculatorBody');
+      const btn = document.getElementById('calcToggleBtn');
+      const isHidden = body.classList.toggle('hidden');
+      btn.textContent = isHidden ? '펼치기' : '접기';
+    }
+
+    // =========================================================================
+    // 11. 새 매물 추가 / 매물 수정 모달
+    // =========================================================================
+    function openPropertyModal(propId) {
+      state.pendingModalPhotos = [];
+      document.getElementById('fPhotos').value = '';
+      document.getElementById('modalPhotoStatus').textContent = '선택된 신규 사진 0장';
+
+      if (propId !== null && propId !== undefined) {
+        const p = allProperties.find(item => item.id === propId);
+        if (!p) return;
+        document.getElementById('modalTitle').textContent = `매물 정보 수정 — ${p.title}`;
+        document.getElementById('editPropId').value = p.id;
+        document.getElementById('fType').value = p.type;
+        document.getElementById('fTitle').value = p.title;
+        document.getElementById('fAddress').value = p.address;
+        document.getElementById('fCaseNo').value = p.caseNo || '';
+        document.getElementById('fSourceUrl').value = p.sourceUrl || '';
+        document.getElementById('fAuctionDate').value = p.auctionDate || '';
+        document.getElementById('fAppraisal').value = p.appraisal;
+        document.getElementById('fPrice').value = p.price;
+        document.getElementById('fLandArea').value = p.landArea;
+        document.getElementById('fBuildArea').value = p.buildArea;
+        document.getElementById('fRooms').value = p.rooms;
+        document.getElementById('fFloors').value = p.floors || '';
+        document.getElementById('fUsage').value = p.usage || '';
+        document.getElementById('fZone').value = p.zone || '';
+        document.getElementById('fLat').value = p.lat;
+        document.getElementById('fLng').value = p.lng;
+        document.getElementById('fExactPin').checked = Boolean(p.exactPin);
+        document.getElementById('fHighlight').value = p.highlight || '';
+        document.getElementById('fLegal').value = p.legal || '';
+      } else {
+        document.getElementById('modalTitle').textContent = '새 실매물 등록 (리치고·당근·직거래)';
+        document.getElementById('propertyForm').reset();
+        document.getElementById('editPropId').value = '';
+        document.getElementById('fLat').value = '35.83400';
+        document.getElementById('fLng').value = '127.14800';
+        document.getElementById('fExactPin').checked = true;
+      }
+
+      const modal = document.getElementById('propertyModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closePropertyModal() {
+      const modal = document.getElementById('propertyModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleModalPhotoSelect(event) {
+      const files = Array.from(event.target.files || []);
+      state.pendingModalPhotos = [];
+      for (const file of files) {
+        try {
+          const dataUrl = await compressImageToDataUrl(file);
+          state.pendingModalPhotos.push(dataUrl);
+        } catch (e) { /* ignore */ }
+      }
+      document.getElementById('modalPhotoStatus').textContent = `선택된 신규 사진 ${state.pendingModalPhotos.length}장 (압축 완료)`;
+    }
+
+    function handleSaveProperty(event) {
+      event.preventDefault();
+      const editId = document.getElementById('editPropId').value;
+      const type = document.getElementById('fType').value;
+      const price = parseFloat(document.getElementById('fPrice').value);
+      const appraisal = parseFloat(document.getElementById('fAppraisal').value) || price;
+
+      const payload = {
+        type,
+        exactPin: document.getElementById('fExactPin').checked,
+        title: document.getElementById('fTitle').value.trim(),
+        caseNo: document.getElementById('fCaseNo').value.trim() || '직접 등록',
+        address: document.getElementById('fAddress').value.trim(),
+        source: type === 'auction' ? '리치고 경매' : '당근부동산',
+        sourceUrl: document.getElementById('fSourceUrl').value.trim(),
+        auctionDate: document.getElementById('fAuctionDate').value.trim() || '확인 중',
+        lat: parseFloat(document.getElementById('fLat').value) || 35.8340,
+        lng: parseFloat(document.getElementById('fLng').value) || 127.1480,
+        appraisal,
+        price,
+        dropRate: appraisal > price ? `${Math.round((price / appraisal) * 100)}%` : (type === 'auction' ? '100% (신건)' : '급매'),
+        landArea: parseFloat(document.getElementById('fLandArea').value) || 300,
+        buildArea: parseFloat(document.getElementById('fBuildArea').value) || 600,
+        rooms: parseInt(document.getElementById('fRooms').value, 10) || 20,
+        floors: document.getElementById('fFloors').value.trim() || '-',
+        usage: document.getElementById('fUsage').value.trim() || '숙박시설',
+        zone: document.getElementById('fZone').value.trim() || '일반상업지역',
+        highlight: document.getElementById('fHighlight').value.trim(),
+        legal: document.getElementById('fLegal').value.trim()
+      };
+
+      let targetId;
+      if (editId) {
+        targetId = editId;
+        const idx = allProperties.findIndex(item => item.id === editId);
+        if (idx > -1) {
+          const existing = allProperties[idx];
+          allProperties[idx] = { ...existing, ...payload, photos: [...(existing.photos || []), ...state.pendingModalPhotos] };
+        }
+        showToast('✅ 매물 정보가 수정되었습니다.');
+      } else {
+        targetId = `custom-${Date.now()}`;
+        allProperties.push({ id: targetId, ...payload, photos: [...state.pendingModalPhotos] });
+        showToast('✅ 새 실매물이 등록되었습니다.');
+      }
+
+      savePropertiesToStorage();
+      closePropertyModal();
+      updateGlobalFilterChips();
+      renderMapMarkers();
+      selectProperty(targetId, true);
+      renderGalleryView();
+    }
+
+    // =========================================================================
+    // 12. JSON 백업 / 복원 / 초기화 (confirm() 미사용)
+    // =========================================================================
+    function exportDataJson() {
+      const backup = {
+        version: 7,
+        exportedAt: new Date().toISOString(),
+        properties: allProperties,
+        favorites: state.favorites,
+        memos: state.memos,
+        checkedLegal: state.checkedLegal
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `jeonju_bunker_real_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('💾 매물·사진·메모 데이터가 JSON 파일로 백업되었습니다.');
+    }
+
+    function importDataJson(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed.properties) || parsed.properties.length === 0) throw new Error('Invalid');
+          allProperties = parsed.properties;
+          state.favorites = Array.isArray(parsed.favorites) ? parsed.favorites : [];
+          state.memos = parsed.memos || {};
+          state.checkedLegal = parsed.checkedLegal || {};
+
+          savePropertiesToStorage();
+          localStorage.setItem(STORAGE_KEYS.FAVS, JSON.stringify(state.favorites));
+          localStorage.setItem(STORAGE_KEYS.MEMOS, JSON.stringify(state.memos));
+          localStorage.setItem(STORAGE_KEYS.LEGAL, JSON.stringify(state.checkedLegal));
+
+          updateGlobalFilterChips();
+          renderMapMarkers();
+          selectProperty(allProperties[0].id, false);
+          renderGalleryView();
+          showToast(`✅ 백업 데이터(${allProperties.length}건)를 복원했습니다.`);
+        } catch (err) {
+          showToast('올바른 JSON 백업 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function handleResetDataClick() {
+      const btn = document.getElementById('headerResetBtn');
+      if (!state.resetConfirmPending) {
+        state.resetConfirmPending = true;
+        btn.querySelector('span').textContent = '한 번 더 클릭 시 초기화';
+        setTimeout(() => {
+          state.resetConfirmPending = false;
+          if (btn) btn.querySelector('span').textContent = '기본 실매물 13건 초기화';
+        }, 3500);
+        return;
+      }
+      state.resetConfirmPending = false;
+      localStorage.removeItem(STORAGE_KEYS.PROPS);
+      localStorage.removeItem(STORAGE_KEYS.FAVS);
+      localStorage.removeItem(STORAGE_KEYS.MEMOS);
+      localStorage.removeItem(STORAGE_KEYS.LEGAL);
+
+      allProperties = JSON.parse(JSON.stringify(DEFAULT_PROPERTIES));
+      state.favorites = ['auc-hanok-1', 'auc-hanok-2', 'auc-2', 'auc-1', 'urg-2'];
+      state.memos = {};
+      state.checkedLegal = {};
+      updateGlobalFilterChips();
+      renderMapMarkers();
+      selectProperty(allProperties[0].id, false);
+      renderGalleryView();
+      toggleBackupMenu();
+      if (btn) btn.querySelector('span').textContent = '기본 실매물 13건 초기화';
+      showToast('기본 실매물 13건으로 초기화되었습니다.');
+    }
+
+    // =========================================================================
+    // 13. 밸류애드 & 엑시트(Cap Rate) 수익률 계산기
+    // =========================================================================
+    function autoCalcRemodelCost() {
+      const p = allProperties.find(item => item.id === state.selectedId);
+      if (!p) return;
+      const buildPyeong = p.buildArea / 3.3058;
+      const autoCost = Number(((buildPyeong * 400) / 10000).toFixed(1));
+      state.calc.remodelCost = autoCost;
+      syncAllCalcUI();
+      showToast(`연면적 ${Math.round(buildPyeong)}평 × 평당 400만 = ${autoCost}억 적용`);
+    }
+
+    function syncCalcInput(key, rawValue) {
+      const val = parseFloat(rawValue);
+      if (isNaN(val)) return;
+      state.calc[key] = val;
+      const numEl = document.getElementById(`num-${key}`);
+      const rngEl = document.getElementById(`rng-${key}`);
+      if (numEl && document.activeElement !== numEl) numEl.value = val;
+      if (rngEl && document.activeElement !== rngEl) rngEl.value = val;
+      renderCalculatorOutput();
+    }
+
+    function syncAllCalcUI() {
+      const p = allProperties.find(item => item.id === state.selectedId);
+      const badge = document.getElementById('calcLinkedBadge');
+      if (badge && p) badge.textContent = `연동: [${p.source}] ${p.title}`;
+
+      Object.keys(state.calc).forEach(key => {
+        const numEl = document.getElementById(`num-${key}`);
+        const rngEl = document.getElementById(`rng-${key}`);
+        if (numEl) numEl.value = state.calc[key];
+        if (rngEl) rngEl.value = state.calc[key];
+      });
+      renderCalculatorOutput();
+    }
+
+    function computeMetrics(c) {
+      const buyMan = c.buyPrice * 10000;
+      const taxMan = buyMan * 0.046;
+      const remodelMan = c.remodelCost * 10000;
+      const totalProjectMan = buyMan + taxMan + remodelMan;
+
+      const loanMan = buyMan * (c.ltv / 100);
+      const equityMan = Math.max(totalProjectMan - loanMan, 1);
+
+      const monthlyRevMan = c.rooms * c.adr * 30 * (c.occ / 100);
+      const monthlyNoiMan = monthlyRevMan * (1 - c.opex / 100);
+      const annualNoiMan = monthlyNoiMan * 12;
+      const monthlyInterestMan = (loanMan * (c.rate / 100)) / 12;
+      const monthlyNetMan = monthlyNoiMan - monthlyInterestMan;
+
+      const cocPct = ((monthlyNetMan * 12) / equityMan) * 100;
+      const exitValueMan = annualNoiMan / (Math.max(c.capRate, 1) / 100);
+      const capitalGainMan = exitValueMan - totalProjectMan;
+
+      return {
+        totalProjectEok: totalProjectMan / 10000,
+        taxEok: taxMan / 10000,
+        loanEok: loanMan / 10000,
+        equityEok: equityMan / 10000,
+        monthlyRevMan: Math.round(monthlyRevMan),
+        monthlyNoiMan: Math.round(monthlyNoiMan),
+        annualNoiEok: annualNoiMan / 10000,
+        monthlyInterestMan: Math.round(monthlyInterestMan),
+        monthlyNetMan: Math.round(monthlyNetMan),
+        cocPct,
+        exitValueEok: exitValueMan / 10000,
+        capitalGainEok: capitalGainMan / 10000
+      };
+    }
+
+    function renderCalculatorOutput() {
+      const m = computeMetrics(state.calc);
+      const container = document.getElementById('calcOutputCards');
+      if (!container) return;
+
+      const netColor = m.monthlyNetMan >= 0 ? 'text-emerald-600' : 'text-rose-600';
+      const gainColor = m.capitalGainEok >= 0 ? 'text-indigo-700' : 'text-rose-600';
+
+      container.innerHTML = `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-[11px] font-semibold text-slate-500">총 투자금 (매입+부대+공사)</div>
+          <div class="text-lg font-black text-slate-900 mt-0.5">${m.totalProjectEok.toFixed(2)}억 원</div>
+          <div class="text-[10.5px] text-slate-400 mt-0.5">취득부대비(4.6%) 약 ${m.taxEok.toFixed(2)}억 포함</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-[11px] font-semibold text-slate-500">자기자본 투입액 (실투자금)</div>
+          <div class="text-lg font-black text-slate-900 mt-0.5">${m.equityEok.toFixed(2)}억 원</div>
+          <div class="text-[10.5px] text-slate-400 mt-0.5">대출 ${m.loanEok.toFixed(2)}억 · 월이자 -${m.monthlyInterestMan.toLocaleString()}만</div>
+        </div>
+        <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3">
+          <div class="text-[11px] font-bold text-emerald-800">월 세전 순수익 (이자 차감 후)</div>
+          <div class="text-xl font-black ${netColor} mt-0.5">${m.monthlyNetMan.toLocaleString()}만 원</div>
+          <div class="text-[10.5px] text-emerald-700/80 mt-0.5">월매출 ${m.monthlyRevMan.toLocaleString()}만 · 월 NOI ${m.monthlyNoiMan.toLocaleString()}만</div>
+        </div>
+        <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3">
+          <div class="text-[11px] font-bold text-emerald-800">자기자본수익률 (CoC ROI)</div>
+          <div class="text-xl font-black ${netColor} mt-0.5">${m.cocPct.toFixed(1)}%</div>
+          <div class="text-[10.5px] text-emerald-700/80 mt-0.5">연 NOI ${m.annualNoiEok.toFixed(2)}억 원</div>
+        </div>
+        <div class="bg-indigo-50/80 border border-indigo-200 rounded-xl p-3">
+          <div class="text-[11px] font-bold text-indigo-800">밸류애드 후 예상 매각가</div>
+          <div class="text-xl font-black text-slate-900 mt-0.5">${m.exitValueEok.toFixed(2)}억 원</div>
+          <div class="text-[10.5px] text-indigo-700/80 mt-0.5">목표 Cap Rate ${state.calc.capRate.toFixed(1)}% 적용</div>
+        </div>
+        <div class="bg-indigo-50/80 border border-indigo-200 rounded-xl p-3">
+          <div class="text-[11px] font-bold text-indigo-800">예상 시세차익 (밸류애드)</div>
+          <div class="text-xl font-black ${gainColor} mt-0.5">${m.capitalGainEok >= 0 ? '+' : ''}${m.capitalGainEok.toFixed(2)}억 원</div>
+          <div class="text-[10.5px] text-indigo-700/80 mt-0.5">매각가 − 총 투자금 기준</div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 14. 클립보드 요약 복사 & 유틸리티
+    // =========================================================================
+    function copySummaryToClipboard() {
+      const selectedProp = allProperties.find(p => p.id === state.selectedId);
+      const favProps = allProperties.filter(p => state.favorites.includes(p.id) && p.id !== state.selectedId);
+      const targets = selectedProp ? [selectedProp, ...favProps] : favProps;
+
+      const today = new Date().toLocaleDateString('ko-KR');
+      let text = `[전주 벙커호텔 실매물 검토 요약 - ${today}]\n================================================\n`;
+
+      targets.forEach((p, idx) => {
+        const isCurrent = p.id === state.selectedId;
+        const buildPyeong = p.buildArea / 3.3058;
+        const c = isCurrent ? state.calc : {
+          ...state.calc,
+          buyPrice: p.price,
+          rooms: p.rooms,
+          remodelCost: Number(((buildPyeong * 400) / 10000).toFixed(1))
+        };
+        const m = computeMetrics(c);
+        text += `${idx + 1}. (${isCurrent ? '선택 매물' : '⭐ 관심'}) [${p.source}] ${p.title}\n`;
+        text += `  • 주소: ${p.address} (${p.caseNo}) [${p.exactPin ? '정확 위치' : '임시 위치'}]\n`;
+        text += `  • 가격/스펙: ${formatPriceKR(p.price)} (${p.dropRate}) | 연 ${Math.round(buildPyeong)}평(${p.buildArea}㎡) | ${p.rooms}실 | ${p.usage}\n`;
+        text += `  • 수익률: 총투자 ${m.totalProjectEok.toFixed(2)}억 / 실투자 ${m.equityEok.toFixed(2)}억 → 월 순수익 ${m.monthlyNetMan.toLocaleString()}만 (ROI ${m.cocPct.toFixed(1)}%)\n`;
+        text += `  • 엑시트(Cap ${c.capRate}%): 예상 매각가 ${m.exitValueEok.toFixed(2)}억 / 시세차익 ${m.capitalGainEok >= 0 ? '+' : ''}${m.capitalGainEok.toFixed(2)}억\n`;
+        if (p.sourceUrl) text += `  • 원문 링크: ${p.sourceUrl}\n`;
+        if (state.memos[p.id]) text += `  • 메모: ${state.memos[p.id]}\n`;
+        text += `\n`;
+      });
+
+      copyPlainText(text, `📋 총 ${targets.length}건의 매물·수익률 요약이 복사되었습니다.`);
+    }
+
+    function copyPlainText(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg || '클립보드에 복사되었습니다.');
+      } catch (e) {
+        showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function formatPriceKR(eok) {
+      const val = Number(eok);
+      if (isNaN(val)) return '-';
+      if (val < 1) {
+        return `${Math.round(val * 10000).toLocaleString()}만`;
+      }
+      return `${Number(val.toFixed(2))}억`;
+    }
+
+    function showToast(message, options = {}) {
+      const container = document.getElementById('toastContainer');
+      const duration = options.duration || 2800;
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5 transition-all duration-300';
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span><span>${escapeHtml(message)}</span>`;
+
+      if (options.actionLabel && typeof options.onAction === 'function') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ml-1 px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black transition shrink-0';
+        btn.textContent = options.actionLabel;
+        btn.onclick = () => {
+          options.onAction();
+          toast.remove();
+        };
+        toast.appendChild(btn);
+      }
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        if (!toast.parentNode) return;
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, duration);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
