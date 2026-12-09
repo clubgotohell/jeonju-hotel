@@ -48,17 +48,19 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <button type="button" onclick="openPasteModal()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow">📋 복붙 즉시등록</button>
-        <button type="button" onclick="openFormModal()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold">+ 직접입력</button>
+        <span id="viewerBadge" class="hidden px-3 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400 text-sky-200 font-extrabold">👁️ 친구 뷰어모드 (읽기전용 · 의견작성만 가능)</span>
+        <button type="button" onclick="openPasteModal()" class="admin-only px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow">📋 복붙 즉시등록</button>
+        <button type="button" onclick="openFormModal()" class="admin-only px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold">+ 직접입력</button>
         <button type="button" onclick="openGalleryModal()" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">🖼️ 한눈에 비교</button>
-        <button type="button" id="fbBtn" onclick="setupFirebaseSync()" class="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-slate-950 font-extrabold shadow" title="Firebase 실시간 DB 주소 1줄만 넣으면 서울 친구와 1초 만에 양방향 동기화">🔥 실시간연동 OFF</button>
-        <button type="button" onclick="copyShareLink()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">🔗 친구 공유링크</button>
-        <button type="button" onclick="setKakaoApiKey()" class="px-2.5 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold" title="카카오 REST API 키 등록 시 주소→지도 100% 정확 매칭">🔑 카카오키</button>
-        <button type="button" onclick="syncAllLocations()" class="px-2.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold" title="코멘트/주소 기준으로 전체 매물 지도좌표 자동 재매칭">📍 전체위치동기화</button>
-        <button type="button" onclick="exportBackup()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold" title="사진 포함 전체 데이터 백업">💾 백업</button>
-        <label class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer" title="백업 파일 불러오기">📂 복원<input type="file" accept=".json" onchange="importBackup(event)" class="hidden" /></label>
+        <button type="button" id="fbBtn" onclick="setupFirebaseSync()" class="admin-only px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-slate-950 font-extrabold shadow" title="Firebase 실시간 DB 주소 1줄만 넣으면 서울 친구와 1초 만에 양방향 동기화">🔥 실시간연동 OFF</button>
+        <button type="button" id="syncNowBtn" onclick="manualPushNow()" class="admin-only px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold" title="현재 매물·사진을 서버에 즉시 업로드">☁️ 지금업로드</button>
+        <button type="button" onclick="copyShareLink()" class="admin-only px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">🔗 친구 뷰어링크</button>
+        <button type="button" onclick="setKakaoApiKey()" class="admin-only px-2.5 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold" title="카카오 REST API 키 등록 시 주소→지도 100% 정확 매칭">🔑 카카오키</button>
+        <button type="button" onclick="syncAllLocations()" class="admin-only px-2.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold" title="코멘트/주소 기준으로 전체 매물 지도좌표 자동 재매칭">📍 전체위치동기화</button>
+        <button type="button" onclick="exportBackup()" class="admin-only px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold" title="사진 포함 전체 데이터 백업">💾 백업</button>
+        <label class="admin-only px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer" title="백업 파일 불러오기">📂 복원<input type="file" accept=".json" onchange="importBackup(event)" class="hidden" /></label>
         <button type="button" onclick="copySelectedText()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">📄 선택복사</button>
-        <button type="button" onclick="resetDefault9()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 font-semibold" title="검증 실매물 9건 복원">초기화</button>
+        <button type="button" onclick="resetDefault9()" class="admin-only px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 font-semibold" title="검증 실매물 9건 복원">초기화</button>
       </div>
     </div>
   </header>
@@ -90,7 +92,8 @@
     <section class="lg:col-span-7 flex flex-col gap-3">
       <div class="relative bg-white rounded-2xl border border-slate-200 overflow-hidden h-[430px] lg:h-[550px]">
         <div id="map" class="w-full h-full z-0"></div>
-        <div class="absolute top-3 right-3 z-[500] flex bg-white/95 rounded-xl shadow border p-1 text-[11px] font-bold">
+        <div class="absolute top-3 right-3 z-[500] flex flex-wrap gap-1 bg-white/95 rounded-xl shadow border p-1 text-[11px] font-bold">
+          <button type="button" id="m-pinlock" onclick="togglePinMoveLock()" class="admin-only px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700" title="실수로 핀이 움직이지 않도록 기본 잠금 상태입니다">🔒 핀이동 잠금</button>
           <button type="button" id="m-road" onclick="setMapMode('road')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white">한글지도</button>
           <button type="button" id="m-sat" onclick="setMapMode('sat')" class="px-2.5 py-1 rounded-lg text-slate-600">위성+지명</button>
           <button type="button" onclick="resetView()" class="px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">전체뷰</button>
@@ -211,15 +214,61 @@ https://realty.daangn.com/articles/4853834"></textarea>
     </div>
   </div>
 
+  <!-- 4. 사진 확대 라이트박스 모달 (모바일/카톡 브라우저에서도 정상 표시) -->
+  <div id="photoLightbox" onclick="closePhotoLightbox()" class="hidden fixed inset-0 z-[2500] bg-black/90 flex items-center justify-center p-4 cursor-zoom-out">
+    <div class="relative max-w-4xl w-full flex flex-col items-center" onclick="event.stopPropagation()">
+      <button type="button" onclick="closePhotoLightbox()" class="self-end mb-2 px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold">닫기 ✕</button>
+      <img id="lightboxImg" src="" class="max-h-[82vh] max-w-full rounded-xl shadow-2xl object-contain bg-slate-900" />
+    </div>
+  </div>
+
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[3000] bg-slate-900 text-white px-4 py-2 rounded-full text-xs font-bold shadow-xl"></div>
 
   <script>
     const KEY = 'jeonju_bunker_v10_final';
     const FB_URL_KEY = 'jeonju_fb_rtdb_url';
+    const VIEWER_SESSION_KEY = 'jeonju_viewer_mode_session';
+    let isViewerMode = false;
+    let pinMoveUnlocked = false;
     let lastSyncTs = 0;
+    let lastFriendNotesHash = '';
     let fbPushTimer = null;
     let fbPollTimer = null;
     let fbSyncing = false;
+    let friendSaveTimers = {};
+
+    function applyModeUI() {
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.classList.toggle('hidden', isViewerMode);
+      });
+      const vb = document.getElementById('viewerBadge');
+      if (vb) vb.classList.toggle('hidden', !isViewerMode);
+    }
+
+    function togglePinMoveLock() {
+      if (isViewerMode) return;
+      pinMoveUnlocked = !pinMoveUnlocked;
+      const btn = document.getElementById('m-pinlock');
+      if (btn) {
+        btn.textContent = pinMoveUnlocked ? '🔓 핀이동 ON' : '🔒 핀이동 잠금';
+        btn.className = pinMoveUnlocked
+          ? 'admin-only px-2.5 py-1 rounded-lg bg-rose-600 text-white animate-pulse'
+          : 'admin-only px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700';
+      }
+      render();
+      toast(pinMoveUnlocked ? '🔓 핀 이동 허용됨 (드래그 또는 지도 클릭으로 이동)' : '🔒 핀 이동 잠금됨 (실수 이동 방지)');
+    }
+
+    function openPhotoLightbox(src) {
+      if (!src) return;
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('photoLightbox').classList.remove('hidden');
+    }
+
+    function closePhotoLightbox() {
+      document.getElementById('photoLightbox').classList.add('hidden');
+      document.getElementById('lightboxImg').src = '';
+    }
 
     function getFbUrl() {
       try {
@@ -266,23 +315,51 @@ https://realty.daangn.com/articles/4853834"></textarea>
     }
 
     function scheduleFirebasePush() {
-      if (!getFbUrl()) return;
+      if (isViewerMode || !getFbUrl()) return;
       if (fbPushTimer) clearTimeout(fbPushTimer);
-      fbPushTimer = setTimeout(() => { pushToFirebaseNow(); }, 400);
+      fbPushTimer = setTimeout(() => { pushToFirebaseNow(false); }, 400);
     }
 
-    async function pushToFirebaseNow() {
+    async function manualPushNow() {
+      if (isViewerMode) return;
+      if (!getFbUrl()) { toast('⚠️ 먼저 [🔥 실시간연동 OFF]에 Firebase 주소를 입력하세요.'); return; }
+      toast('☁️ 서버에 매물·사진 업로드 중...');
+      await pushToFirebaseNow(true);
+    }
+
+    async function pushToFirebaseNow(showToast = false) {
+      if (isViewerMode) return;
       const base = getFbUrl();
       if (!base) return;
       const ts = Date.now();
       lastSyncTs = ts;
       const clean = items.map(({ _eval, ...rest }) => rest);
+      const totalPhotos = clean.reduce((sum, x) => sum + (Array.isArray(x.photos) ? x.photos.length : 0), 0);
       const payload = { updatedAt: ts, items: clean };
       try {
-        await fetch(`${base}/jeonju_bunker.json`, {
+        const res = await fetch(`${base}/jeonju_bunker.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          toast(`⚠️ 서버 업로드 실패 (HTTP ${res.status}) — Firebase 규칙을 확인하세요.`);
+          return;
+        }
+        if (showToast) toast(`☁️ 서버 업로드 완료! (매물 ${clean.length}건 · 사진 ${totalPhotos}장)`);
+      } catch(e) {
+        toast('⚠️ 서버 연결 실패 — 네트워크 또는 Firebase 주소를 확인하세요.');
+      }
+    }
+
+    async function pushFriendNoteOnly(id, val) {
+      const base = getFbUrl();
+      if (!base) return;
+      try {
+        await fetch(`${base}/jeonju_friend_notes/${encodeURIComponent(String(id))}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: String(val || ''), updatedAt: Date.now() })
         });
       } catch(e) {}
     }
@@ -292,18 +369,39 @@ https://realty.daangn.com/articles/4853834"></textarea>
       if (!base || fbSyncing) return false;
       fbSyncing = true;
       try {
-        const r = await fetch(`${base}/jeonju_bunker.json`, { cache: 'no-store' });
-        if (!r.ok) { fbSyncing = false; return false; }
-        const data = await r.json();
+        const [rMain, rNotes] = await Promise.all([
+          fetch(`${base}/jeonju_bunker.json`, { cache: 'no-store' }),
+          fetch(`${base}/jeonju_friend_notes.json`, { cache: 'no-store' }).catch(() => null)
+        ]);
+        if (!rMain.ok) { fbSyncing = false; return false; }
+        const data = await rMain.json();
+        const notesObj = (rNotes && rNotes.ok) ? (await rNotes.json() || {}) : {};
+        const notesHash = JSON.stringify(notesObj);
+
         if (data && Array.isArray(data.items) && data.items.length) {
           const remoteTs = Number(data.updatedAt || 0);
-          if (force || remoteTs > lastSyncTs) {
+          const needMainUpdate = force || remoteTs > lastSyncTs;
+          const needNotesUpdate = notesHash !== lastFriendNotesHash;
+
+          if (needMainUpdate || needNotesUpdate) {
             const activeEl = document.activeElement;
             const isTyping = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT');
             if (!force && isTyping) { fbSyncing = false; return false; }
-            lastSyncTs = remoteTs;
-            items = data.items.map(x => ({ ...x, photos: Array.isArray(x.photos) ? x.photos : [] }));
-            healExistingItems();
+
+            if (needMainUpdate) {
+              lastSyncTs = remoteTs;
+              items = data.items.map(x => ({ ...x, photos: Array.isArray(x.photos) ? x.photos : [] }));
+              if (!isViewerMode) healExistingItems();
+            }
+            if (notesObj && typeof notesObj === 'object') {
+              items.forEach(x => {
+                const n = notesObj[String(x.id)];
+                if (n && typeof n.text === 'string') {
+                  x.friend = n.text;
+                }
+              });
+              lastFriendNotesHash = notesHash;
+            }
             recomputeRanks();
             if (!items.find(x => String(x.id) === String(selId))) selId = items[0].id;
             const clean = items.map(({ _eval, ...rest }) => rest);
@@ -706,12 +804,26 @@ https://realty.daangn.com/articles/4853834"></textarea>
       const h = location.hash || '';
       if (h.startsWith('#fb=')) {
         try {
-          const fbUrl = decodeURIComponent(h.slice(4)).trim().replace(/\/+$/, '');
+          const rawHash = h.slice(4);
+          const parts = rawHash.split('&mode=');
+          const fbUrl = decodeURIComponent(parts[0]).trim().replace(/\/+$/, '');
+          if (parts[1] === 'view') {
+            isViewerMode = true;
+            try { sessionStorage.setItem(VIEWER_SESSION_KEY, '1'); } catch(e) {}
+          }
           if (fbUrl.startsWith('http')) {
             localStorage.setItem(FB_URL_KEY, fbUrl);
-            history.replaceState(null, '', location.pathname + location.search);
           }
         } catch(e) {}
+      } else {
+        try {
+          if (sessionStorage.getItem(VIEWER_SESSION_KEY) === '1' && location.search.includes('mode=view')) {
+            isViewerMode = true;
+          }
+        } catch(e) {}
+      }
+      if (location.search.includes('mode=view')) {
+        isViewerMode = true;
       }
       if (h.startsWith('#d=')) {
         try {
@@ -757,8 +869,8 @@ https://realty.daangn.com/articles/4853834"></textarea>
     function copyShareLink() {
       const fbUrl = getFbUrl();
       if (fbUrl) {
-        const url = `${location.origin}${location.pathname}#fb=${encodeURIComponent(fbUrl)}`;
-        navigator.clipboard.writeText(url).then(() => toast('🔥 실시간 공유 링크 복사 완료! (친구도 사진·수정 실시간 동기화)'));
+        const url = `${location.origin}${location.pathname}?mode=view#fb=${encodeURIComponent(fbUrl)}&mode=view`;
+        navigator.clipboard.writeText(url).then(() => toast('👁️ 친구용 뷰어 링크 복사 완료! (삭제·핀이동 불가 / 보기·의견만 가능)'));
         return;
       }
       const lite = items.map(({ photos, _eval, ...rest }) => rest);
@@ -773,8 +885,9 @@ https://realty.daangn.com/articles/4853834"></textarea>
       hubsLayer = L.layerGroup().addTo(map);
       setMapMode('road');
 
-      // 지도 클릭 시 선택 매물 핀 즉시 이동
+      // 지도 클릭 시 핀 이동 (관리자 모드 + 핀이동 잠금 해제 시에만 동작)
       map.on('click', (ev) => {
+        if (isViewerMode || !pinMoveUnlocked) return;
         const current = sel();
         if (!current || !ev || !ev.latlng) return;
         current.lat = Number(ev.latlng.lat.toFixed(5));
@@ -785,6 +898,7 @@ https://realty.daangn.com/articles/4853834"></textarea>
       });
 
       window.addEventListener('paste', (e) => {
+        if (isViewerMode) return;
         const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea') return;
         const pastedText = (e.clipboardData || window.clipboardData)?.getData('text') || '';
@@ -887,7 +1001,7 @@ https://realty.daangn.com/articles/4853834"></textarea>
         });
         const marker = L.marker([p.lat, p.lng], {
           icon,
-          draggable: true,
+          draggable: !isViewerMode && pinMoveUnlocked,
           autoPan: false,
           zIndexOffset: isAct ? 1500 : (500 - p.rank)
         });
@@ -953,12 +1067,12 @@ https://realty.daangn.com/articles/4853834"></textarea>
             </div>
             <h2 class="text-sm font-extrabold text-slate-900 mt-1">${p.title}</h2>
             <div class="text-xs text-slate-600 mt-0.5">📍 ${p.addr} <span class="text-[10px] text-slate-400">(${p.lat}, ${p.lng})</span></div>
-            <div class="text-[10px] text-emerald-700 font-semibold mt-0.5">💡 지도에서 핀을 드래그하거나 지도를 클릭하면 선택 핀이 바로 이동합니다.</div>
+            ${!isViewerMode ? `<div class="text-[10px] text-emerald-700 font-semibold mt-0.5">💡 핀 위치를 바꾸려면 지도 우측 상단 [🔓 핀이동 ON]을 켠 뒤 드래그/클릭하세요.</div>` : ''}
           </div>
           <div class="flex gap-1 shrink-0 text-[11px]">
-            <button type="button" onclick="pick('${p.id}', true)" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold">핀이동</button>
-            <button type="button" onclick="openFormModal('${p.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-bold">수정</button>
-            <button type="button" onclick="delItem('${p.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold">삭제</button>
+            <button type="button" onclick="pick('${p.id}', true)" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold">위치보기</button>
+            ${!isViewerMode ? `<button type="button" onclick="openFormModal('${p.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-bold">수정</button>
+            <button type="button" onclick="delItem('${p.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold">삭제</button>` : ''}
           </div>
         </div>
 
@@ -981,29 +1095,29 @@ https://realty.daangn.com/articles/4853834"></textarea>
           <a href="${kakaoMap}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold">🟡 카카오맵(주소) ↗</a>
           <a href="${kakaoRoad}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-slate-950 font-bold">📸 로드뷰(핀) ↗</a>
           <a href="${naver}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">🟢 네이버지도 ↗</a>
-          ${hasValidUrl ? `<a href="${p.url}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold">🔗 원본 매물 ↗</a>` : `<button type="button" onclick="openFormModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 font-bold">🔗 링크입력</button>`}
-          <button type="button" onclick="syncSingleLocation('${p.id}')" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">📍 주소→실제위치 맞추기</button>
+          ${hasValidUrl ? `<a href="${p.url}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold">🔗 원본 매물 ↗</a>` : (!isViewerMode ? `<button type="button" onclick="openFormModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 font-bold">🔗 링크입력</button>` : '')}
+          ${!isViewerMode ? `<button type="button" onclick="syncSingleLocation('${p.id}')" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">📍 주소→실제위치 맞추기</button>` : ''}
         </div>
 
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
           <div class="flex items-center justify-between text-[11px]">
-            <span class="font-extrabold text-slate-800">📷 현장·외관 사진 (${photos.length}장)</span>
-            <div class="flex gap-2">
+            <span class="font-extrabold text-slate-800">📷 현장·외관 사진 (${photos.length}장 · 클릭 시 확대)</span>
+            ${!isViewerMode ? `<div class="flex gap-2">
               <label class="px-2 py-0.5 rounded bg-white border font-bold text-slate-700 cursor-pointer hover:bg-slate-100">
                 파일/Ctrl+V 추가
                 <input type="file" accept="image/*" multiple onchange="onPhotoInput(event)" class="hidden" />
               </label>
               <button type="button" onclick="addPhotoUrl()" class="text-sky-600 font-bold hover:underline">+ URL</button>
-            </div>
+            </div>` : ''}
           </div>
           ${photos.length ? `
             <div class="grid grid-cols-3 gap-1.5">
               ${photos.map((src, idx) => `
                 <div class="relative group aspect-[4/3] rounded-lg overflow-hidden border bg-white">
-                  <img src="${src}" class="w-full h-full object-cover cursor-pointer" onclick="window.open('${src}','_blank')" />
-                  <button type="button" onclick="delPhoto(${idx})" class="absolute top-1 right-1 bg-slate-900/80 text-white text-[10px] px-1 rounded opacity-0 group-hover:opacity-100">✕</button>
+                  <img src="${src}" class="w-full h-full object-cover cursor-zoom-in" onclick="openPhotoLightbox(this.src)" />
+                  ${!isViewerMode ? `<button type="button" onclick="delPhoto(${idx})" class="absolute top-1 right-1 bg-slate-900/80 text-white text-[10px] px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100">✕</button>` : ''}
                 </div>`).join('')}
-            </div>` : `<div class="text-[11px] text-slate-400">캡처 후 Ctrl+V 또는 [파일 추가]로 외관 사진을 등록하세요.</div>`}
+            </div>` : `<div class="text-[11px] text-slate-400">${isViewerMode ? '등록된 외관 사진이 아직 없습니다.' : '캡처 후 Ctrl+V 또는 [파일 추가]로 외관 사진을 등록하세요.'}</div>`}
         </div>
 
         <div class="bg-slate-900 text-white rounded-xl p-3 space-y-2 text-xs">
@@ -1118,7 +1232,13 @@ https://realty.daangn.com/articles/4853834"></textarea>
 
     function editFriend(id, val) {
       const p = items.find(x => String(x.id) === String(id));
-      if (p) { p.friend = val; save(); }
+      if (!p) return;
+      p.friend = val;
+      if (friendSaveTimers[id]) clearTimeout(friendSaveTimers[id]);
+      friendSaveTimers[id] = setTimeout(() => {
+        pushFriendNoteOnly(id, val);
+        if (!isViewerMode) save(true);
+      }, 500);
     }
 
     function delItem(id) {
@@ -1324,26 +1444,29 @@ https://realty.daangn.com/articles/4853834"></textarea>
     }
 
     function addPhotoFileToSelected(file) {
+      if (isViewerMode) return;
       const p = sel(); if (!p) return;
       const reader = new FileReader();
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
           const canvas = document.createElement('canvas');
-          const scale = Math.min(1, 800 / img.width);
-          canvas.width = img.width * scale; canvas.height = img.height * scale;
+          const scale = Math.min(1, 720 / Math.max(img.width, img.height));
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
           if (!Array.isArray(p.photos)) p.photos = [];
-          p.photos.push(canvas.toDataURL('image/jpeg', 0.75));
-          save(); renderDetail(p); toast('📷 사진 추가 완료');
+          p.photos.push(canvas.toDataURL('image/jpeg', 0.68));
+          save(); renderDetail(p); toast('📷 사진 추가 및 서버 동기화 중...');
         };
         img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
     }
 
-    function onPhotoInput(e) { Array.from(e.target.files || []).forEach(addPhotoFileToSelected); e.target.value = ''; }
+    function onPhotoInput(e) { if (isViewerMode) return; Array.from(e.target.files || []).forEach(addPhotoFileToSelected); e.target.value = ''; }
     function addPhotoUrl() {
+      if (isViewerMode) return;
       const url = prompt('이미지 URL을 입력하세요 (https://...)');
       if (!url) return;
       const p = sel(); if (!p) return;
@@ -1352,9 +1475,11 @@ https://realty.daangn.com/articles/4853834"></textarea>
       save(); renderDetail(p); toast('📷 사진 URL 추가 완료');
     }
     function delPhoto(idx) {
+      if (isViewerMode) return;
+      if (!confirm('이 사진을 정말 삭제할까요?')) return;
       const p = sel(); if (!p || !Array.isArray(p.photos)) return;
       p.photos.splice(idx, 1);
-      save(); renderDetail(p);
+      save(); renderDetail(p); toast('사진이 삭제되었습니다.');
     }
 
     function openGalleryModal() {
@@ -1397,7 +1522,7 @@ https://realty.daangn.com/articles/4853834"></textarea>
       toast.timer = setTimeout(() => el.classList.add('hidden'), 2600);
     }
 
-    load(); initMap(); calc(); render(); updateFbBtnUI();
+    load(); applyModeUI(); initMap(); calc(); render(); updateFbBtnUI();
     if (getFbUrl()) { pullFromFirebase(true).then(() => startFirebasePolling()); }
   </script>
 </body>
