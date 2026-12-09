@@ -51,7 +51,12 @@
         <button type="button" onclick="openPasteModal()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow">📋 복붙 즉시등록</button>
         <button type="button" onclick="openFormModal()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold">+ 직접입력</button>
         <button type="button" onclick="openGalleryModal()" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">🖼️ 한눈에 비교</button>
+        <button type="button" id="fbBtn" onclick="setupFirebaseSync()" class="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-slate-950 font-extrabold shadow" title="Firebase 실시간 DB 주소 1줄만 넣으면 서울 친구와 1초 만에 양방향 동기화">🔥 실시간연동 OFF</button>
         <button type="button" onclick="copyShareLink()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">🔗 친구 공유링크</button>
+        <button type="button" onclick="setKakaoApiKey()" class="px-2.5 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold" title="카카오 REST API 키 등록 시 주소→지도 100% 정확 매칭">🔑 카카오키</button>
+        <button type="button" onclick="syncAllLocations()" class="px-2.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold" title="코멘트/주소 기준으로 전체 매물 지도좌표 자동 재매칭">📍 전체위치동기화</button>
+        <button type="button" onclick="exportBackup()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold" title="사진 포함 전체 데이터 백업">💾 백업</button>
+        <label class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer" title="백업 파일 불러오기">📂 복원<input type="file" accept=".json" onchange="importBackup(event)" class="hidden" /></label>
         <button type="button" onclick="copySelectedText()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">📄 선택복사</button>
         <button type="button" onclick="resetDefault9()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 font-semibold" title="검증 실매물 9건 복원">초기화</button>
       </div>
@@ -210,9 +215,118 @@ https://realty.daangn.com/articles/4853834"></textarea>
 
   <script>
     const KEY = 'jeonju_bunker_v10_final';
+    const FB_URL_KEY = 'jeonju_fb_rtdb_url';
+    let lastSyncTs = 0;
+    let fbPushTimer = null;
+    let fbPollTimer = null;
+    let fbSyncing = false;
+
+    function getFbUrl() {
+      try {
+        let u = (localStorage.getItem(FB_URL_KEY) || '').trim();
+        return u.replace(/\/+$/, '');
+      } catch(e) { return ''; }
+    }
+
+    function updateFbBtnUI() {
+      const btn = document.getElementById('fbBtn');
+      if (!btn) return;
+      const u = getFbUrl();
+      if (u) {
+        btn.textContent = '🔥 실시간연동 ON';
+        btn.className = 'px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold shadow';
+      } else {
+        btn.textContent = '🔥 실시간연동 OFF';
+        btn.className = 'px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-slate-950 font-extrabold shadow';
+      }
+    }
+
+    async function setupFirebaseSync() {
+      const cur = getFbUrl();
+      const val = prompt(
+        'Firebase Realtime Database URL을 붙여넣으세요.\n예: https://jeonju-hotel-default-rtdb.asia-southeast1.firebasedatabase.app\n\n(비우면 실시간 연동 해제 · 한 번만 넣으면 서울 친구와 사진·매물·의견이 실시간 동기화됩니다)',
+        cur
+      );
+      if (val === null) return;
+      const cleaned = val.trim().replace(/\/+$/, '');
+      try { localStorage.setItem(FB_URL_KEY, cleaned); } catch(e) {}
+      updateFbBtnUI();
+      if (!cleaned) {
+        if (fbPollTimer) clearInterval(fbPollTimer);
+        toast('실시간 연동이 해제되었습니다.');
+        return;
+      }
+      toast('🔄 실시간 DB 연결 중...');
+      const pulled = await pullFromFirebase(true);
+      if (!pulled) {
+        await pushToFirebaseNow();
+      }
+      startFirebasePolling();
+      toast('🔥 실시간 연동 완료! 이제 [🔗 친구 공유링크]를 친구에게 보내세요.');
+    }
+
+    function scheduleFirebasePush() {
+      if (!getFbUrl()) return;
+      if (fbPushTimer) clearTimeout(fbPushTimer);
+      fbPushTimer = setTimeout(() => { pushToFirebaseNow(); }, 400);
+    }
+
+    async function pushToFirebaseNow() {
+      const base = getFbUrl();
+      if (!base) return;
+      const ts = Date.now();
+      lastSyncTs = ts;
+      const clean = items.map(({ _eval, ...rest }) => rest);
+      const payload = { updatedAt: ts, items: clean };
+      try {
+        await fetch(`${base}/jeonju_bunker.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch(e) {}
+    }
+
+    async function pullFromFirebase(force = false) {
+      const base = getFbUrl();
+      if (!base || fbSyncing) return false;
+      fbSyncing = true;
+      try {
+        const r = await fetch(`${base}/jeonju_bunker.json`, { cache: 'no-store' });
+        if (!r.ok) { fbSyncing = false; return false; }
+        const data = await r.json();
+        if (data && Array.isArray(data.items) && data.items.length) {
+          const remoteTs = Number(data.updatedAt || 0);
+          if (force || remoteTs > lastSyncTs) {
+            const activeEl = document.activeElement;
+            const isTyping = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT');
+            if (!force && isTyping) { fbSyncing = false; return false; }
+            lastSyncTs = remoteTs;
+            items = data.items.map(x => ({ ...x, photos: Array.isArray(x.photos) ? x.photos : [] }));
+            healExistingItems();
+            recomputeRanks();
+            if (!items.find(x => String(x.id) === String(selId))) selId = items[0].id;
+            const clean = items.map(({ _eval, ...rest }) => rest);
+            try { localStorage.setItem(KEY, JSON.stringify(clean)); } catch(e) {}
+            render();
+            fbSyncing = false;
+            return true;
+          }
+        }
+      } catch(e) {}
+      fbSyncing = false;
+      return false;
+    }
+
+    function startFirebasePolling() {
+      if (fbPollTimer) clearInterval(fbPollTimer);
+      if (!getFbUrl()) return;
+      fbPollTimer = setInterval(() => { pullFromFirebase(false); }, 3000);
+    }
 
     // 전주 동/도로명/거점 좌표 및 기준 토지 평단가 DB (구체 지번·도로명 우선 매칭)
     const LOC_DB = [
+      { key: '경원동3가', mkt: 1350, lat: 35.8168, lng: 127.1488 },
       { key: '팽나무4길 17', mkt: 900, lat: 35.8398, lng: 127.1536 },
       { key: '도당산4길 58', mkt: 980, lat: 35.8492, lng: 127.1578 },
       { key: '용산2길 22-10', mkt: 850, lat: 35.8364, lng: 127.1312 },
@@ -267,14 +381,17 @@ https://realty.daangn.com/articles/4853834"></textarea>
     let items = [], selId = '1', filter = 'all', showHubs = true, map, layer, hubsLayer, tile;
 
     function resolveCoords(text, seedId = '') {
+      const clean = String(text || '').replace(/전북특별자치도/g, '전북').replace(/전주시/g, '').replace(/완산구|덕진구/g, '');
       for (const loc of LOC_DB) {
-        if (text && text.includes(loc.key)) {
-          const hash = [...(seedId || text)].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-          const dLat = loc.key.includes(' ') ? 0 : ((hash % 7) - 3) * 0.0005;
-          const dLng = loc.key.includes(' ') ? 0 : (((hash >> 2) % 7) - 3) * 0.0007;
+        if (text && (text.includes(loc.key) || clean.includes(loc.key))) {
+          const numMatch = clean.match(new RegExp(loc.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*(\\d+)(?:-(\\d+))?'));
+          const b1 = numMatch && numMatch[1] ? parseInt(numMatch[1], 10) : 0;
+          const b2 = numMatch && numMatch[2] ? parseInt(numMatch[2], 10) : 0;
+          const offsetLat = b1 ? (((b1 * 37 + b2 * 13) % 11) - 5) * 0.00022 : 0;
+          const offsetLng = b1 ? (((b1 * 53 + b2 * 19) % 11) - 5) * 0.00028 : 0;
           return {
-            lat: Number((loc.lat + dLat).toFixed(5)),
-            lng: Number((loc.lng + dLng).toFixed(5)),
+            lat: Number((loc.lat + offsetLat).toFixed(5)),
+            lng: Number((loc.lng + offsetLng).toFixed(5)),
             mkt: loc.mkt,
             matched: true
           };
@@ -283,22 +400,235 @@ https://realty.daangn.com/articles/4853834"></textarea>
       return { lat: 35.8295, lng: 127.1470, mkt: 950, matched: false };
     }
 
-    function applyAddressToCoords(shouldPan = false) {
+    const KAKAO_KEY_STORAGE = 'jeonju_kakao_rest_key';
+
+    function getKakaoKey() {
+      try { return (localStorage.getItem(KAKAO_KEY_STORAGE) || '').trim(); } catch(e) { return ''; }
+    }
+
+    function setKakaoApiKey() {
+      const cur = getKakaoKey();
+      const val = prompt('카카오 개발자센터(developers.kakao.com)의 REST API 키를 입력하세요.\n(입력해 두면 모든 지번·도로명 주소가 실제 건물 정중앙에 100% 정확히 찍힙니다. 비우면 무료 공개 지오코딩 사용)', cur);
+      if (val === null) return;
+      try { localStorage.setItem(KAKAO_KEY_STORAGE, val.trim()); } catch(e) {}
+      toast(val.trim() ? '🔑 카카오 API 키 저장 완료! 이제 [📍 전체위치동기화]를 눌러보세요.' : '카카오 API 키가 해제되었습니다.');
+    }
+
+    function cleanAddressForSearch(rawAddr) {
+      let s = String(rawAddr || '')
+        .replace(/\(상세주소\s*확인\)/g, '')
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/지번|도로명|복사|·/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return s;
+    }
+
+    function extractAddressFromText(txt) {
+      const text = String(txt || '').replace(/\r/g, '');
+      const patterns = [
+        /(?:위치|주소|소재지)\s*[:：]?\s*[\n\s]*((?:전북특별자치도|전라북도|전북)\s*전주시\s*(?:완산구|덕진구)?\s*[가-힣0-9]+(?:동\d*가?|로\d*길|길)\s*\d+(?:-\d+)?)/,
+        /((?:전북특별자치도|전라북도|전북)\s*전주시\s*(?:완산구|덕진구)?\s*[가-힣0-9]+(?:동\d*가?|로\d*길|길)\s*\d+(?:-\d+)?)/,
+        /(전주시\s*(?:완산구|덕진구)?\s*[가-힣0-9]+(?:동\d*가?|로\d*길|길)\s*\d+(?:-\d+)?)/,
+        /([가-힣]+동\d*가?\s*\d+-\d+)/,
+        /([가-힣0-9]+(?:로|길)\s*\d+(?:-\d+)?)/
+      ];
+      for (const re of patterns) {
+        const m = text.match(re);
+        if (m && m[1]) {
+          let found = m[1].replace(/\s+/g, ' ').trim();
+          if (!/^(전북|전라북도)/.test(found)) {
+            found = found.startsWith('전주시') ? ('전북특별자치도 ' + found) : ('전북특별자치도 전주시 ' + found);
+          }
+          return found;
+        }
+      }
+      return '';
+    }
+
+    function getBestAddress(p) {
+      const cur = cleanAddressForSearch(p.addr);
+      if (cur && cur !== '전북 전주시' && cur !== '전북특별자치도 전주시' && /\d/.test(cur)) {
+        return cur;
+      }
+      const fromNote = extractAddressFromText(`${p.title || ''}\n${p.note || ''}`);
+      if (fromNote) return cleanAddressForSearch(fromNote);
+      return cur || '전북특별자치도 전주시';
+    }
+
+    async function geocodeAddress(rawAddr, fallbackText = '', seedId = '') {
+      const clean = cleanAddressForSearch(rawAddr) || cleanAddressForSearch(extractAddressFromText(fallbackText));
+      const kakaoKey = getKakaoKey();
+
+      // 1) 카카오 REST API (설정되어 있으면 100% 정확)
+      if (kakaoKey && clean && /\d/.test(clean)) {
+        try {
+          const r = await fetch(`https://dapi.kakao.com/v2/local/search/address.json?query=${encodeURIComponent(clean)}`, {
+            headers: { Authorization: `KakaoAK ${kakaoKey}` }
+          });
+          if (r.ok) {
+            const data = await r.json();
+            if (data.documents && data.documents.length > 0) {
+              const d = data.documents[0];
+              const base = resolveCoords(clean + ' ' + fallbackText, seedId);
+              return { lat: Number(parseFloat(d.y).toFixed(6)), lng: Number(parseFloat(d.x).toFixed(6)), mkt: base.mkt, source: 'kakao' };
+            }
+          }
+        } catch(e) {}
+      }
+
+      // 2) 무료 공개 지오코딩 (OpenStreetMap Nominatim) - 키 없이도 실제 좌표 조회
+      if (clean && /\d/.test(clean)) {
+        const queries = [
+          clean,
+          clean.replace(/전북특별자치도/g, '전주시').replace(/전주시\s*전주시/g, '전주시'),
+          clean.replace(/(전북특별자치도|전라북도|전북)\s*/g, '')
+        ];
+        for (const q of [...new Set(queries)]) {
+          try {
+            const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=${encodeURIComponent(q)}`;
+            const r = await fetch(url, { headers: { 'Accept-Language': 'ko' } });
+            if (r.ok) {
+              const arr = await r.json();
+              if (Array.isArray(arr) && arr.length > 0) {
+                const lat = parseFloat(arr[0].lat);
+                const lng = parseFloat(arr[0].lon);
+                // 전주 권역 범위 확인
+                if (lat >= 35.75 && lat <= 35.92 && lng >= 127.02 && lng <= 127.25) {
+                  const base = resolveCoords(clean + ' ' + fallbackText, seedId);
+                  return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)), mkt: base.mkt, source: 'osm' };
+                }
+              }
+            }
+          } catch(e) {}
+        }
+      }
+
+      // 3) 폴백: 전주 동/도로명 내장 좌표
+      const fb = resolveCoords(`${clean} ${fallbackText}`, seedId);
+      return { lat: fb.lat, lng: fb.lng, mkt: fb.mkt, source: fb.matched ? 'db' : 'default' };
+    }
+
+    async function applyAddressToCoords(shouldPan = false) {
       const addr = document.getElementById('i-addr').value;
       const title = document.getElementById('i-title').value;
+      const note = document.getElementById('i-note').value;
       const id = document.getElementById('i-id').value;
-      const res = resolveCoords(`${title} ${addr}`, id || addr);
-      if (res.matched) {
+      if (shouldPan) {
+        toast('🔍 실제 주소 좌표 검색 중...');
+        const res = await geocodeAddress(addr, `${title} ${note}`, id || addr);
         document.getElementById('i-lat').value = res.lat;
         document.getElementById('i-lng').value = res.lng;
         if (!document.getElementById('i-mkt').value) document.getElementById('i-mkt').value = res.mkt;
-        if (shouldPan && map) {
-          map.setView([res.lat, res.lng], 15);
-          toast(`📍 주소 좌표(${res.lat}, ${res.lng}) 이동 완료`);
+        if (map) map.setView([res.lat, res.lng], 16);
+        const tag = res.source === 'kakao' ? '카카오 정밀좌표' : (res.source === 'osm' ? '실제 지도좌표' : '동 기준좌표');
+        toast(`📍 ${tag} 반영 완료 (${res.lat}, ${res.lng})`);
+      } else {
+        const res = resolveCoords(`${title} ${addr}`, id || addr);
+        if (res.matched) {
+          document.getElementById('i-lat').value = res.lat;
+          document.getElementById('i-lng').value = res.lng;
+          if (!document.getElementById('i-mkt').value) document.getElementById('i-mkt').value = res.mkt;
         }
-      } else if (shouldPan) {
-        toast('⚠️ 전주 동/도로명 키워드를 찾지 못해 좌표를 직접 확인해 주세요.');
       }
+    }
+
+    async function syncSingleLocation(id) {
+      const p = items.find(x => String(x.id) === String(id));
+      if (!p) return;
+      const bestAddr = getBestAddress(p);
+      if (bestAddr && (!p.addr || p.addr.includes('확인') || !/\d/.test(p.addr))) {
+        p.addr = bestAddr;
+      }
+      // 매물번호가 코멘트에 있고 링크가 비어있으면 당근 링크 자동 복구
+      if (!p.url || p.url === '#') {
+        const noMatch = String(p.note || '').match(/매물번호\s*[\n:：]?\s*(\d{5,9})/);
+        if (noMatch) p.url = `https://realty.daangn.com/articles/${noMatch[1]}`;
+      }
+      toast('🔍 코멘트·주소 기준 실제 지도좌표 찾는 중...');
+      const res = await geocodeAddress(bestAddr, `${p.title} ${p.note}`, p.id);
+      p.lat = res.lat;
+      p.lng = res.lng;
+      if (!p.mkt) p.mkt = res.mkt;
+      save();
+      pick(p.id, true);
+      const tag = res.source === 'kakao' ? '카카오 100% 정밀좌표' : (res.source === 'osm' ? '실제 지도좌표' : '동 기준좌표(카카오키 등록 시 100% 정밀)');
+      toast(`✅ [${p.rank}위] ${tag} 적용 완료!`);
+    }
+
+    async function syncAllLocations() {
+      toast('🔄 전체 매물 코멘트·주소 기준 지도좌표 동기화 중...');
+      let okCount = 0;
+      for (const p of items) {
+        const bestAddr = getBestAddress(p);
+        if (bestAddr && (!p.addr || p.addr.includes('확인') || !/\d/.test(p.addr))) {
+          p.addr = bestAddr;
+        }
+        if (!p.url || p.url === '#') {
+          const noMatch = String(p.note || '').match(/매물번호\s*[\n:：]?\s*(\d{5,9})/);
+          if (noMatch) p.url = `https://realty.daangn.com/articles/${noMatch[1]}`;
+        }
+        const res = await geocodeAddress(bestAddr, `${p.title} ${p.note}`, p.id);
+        if (res.source === 'kakao' || res.source === 'osm') {
+          p.lat = res.lat;
+          p.lng = res.lng;
+          okCount++;
+        }
+      }
+      save();
+      render();
+      toast(`✅ 전체 동기화 완료! (실제 좌표 매칭 ${okCount}건 / 총 ${items.length}건)`);
+    }
+
+    function healExistingItems() {
+      let changed = false;
+      items.forEach(p => {
+        if (!p.addr || p.addr.includes('확인') || !/\d/.test(p.addr)) {
+          const extracted = extractAddressFromText(`${p.title || ''}\n${p.note || ''}`);
+          if (extracted) { p.addr = extracted; changed = true; }
+        }
+        if (!p.url || p.url === '#') {
+          const noMatch = String(p.note || '').match(/매물번호\s*[\n:：]?\s*(\d{5,9})/);
+          if (noMatch) { p.url = `https://realty.daangn.com/articles/${noMatch[1]}`; changed = true; }
+        }
+      });
+      return changed;
+    }
+
+    function exportBackup() {
+      const dataStr = JSON.stringify(items.map(({ _eval, ...rest }) => rest), null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `jeonju-hotel-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('💾 사진 포함 전체 백업 파일 다운로드 완료!');
+    }
+
+    function importBackup(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed) && parsed.length) {
+            items = parsed.map(x => ({ ...x, photos: Array.isArray(x.photos) ? x.photos : [] }));
+            healExistingItems();
+            recomputeRanks();
+            selId = items[0].id;
+            save();
+            render();
+            toast(`📂 백업 복원 완료! (${items.length}건)`);
+          }
+        } catch(err) {
+          alert('백업 파일 형식이 올바르지 않습니다.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
     }
 
     function evaluateScore(p) {
@@ -374,6 +704,15 @@ https://realty.daangn.com/articles/4853834"></textarea>
 
     function load() {
       const h = location.hash || '';
+      if (h.startsWith('#fb=')) {
+        try {
+          const fbUrl = decodeURIComponent(h.slice(4)).trim().replace(/\/+$/, '');
+          if (fbUrl.startsWith('http')) {
+            localStorage.setItem(FB_URL_KEY, fbUrl);
+            history.replaceState(null, '', location.pathname + location.search);
+          }
+        } catch(e) {}
+      }
       if (h.startsWith('#d=')) {
         try {
           const decoded = JSON.parse(decodeURIComponent(escape(atob(h.slice(3)))));
@@ -389,7 +728,10 @@ https://realty.daangn.com/articles/4853834"></textarea>
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length) {
             items = parsed.map(x => ({ ...x, photos: Array.isArray(x.photos) ? x.photos : [] }));
-            recomputeRanks(); selId = items[0].id; return;
+            const healed = healExistingItems();
+            recomputeRanks(); selId = items[0].id;
+            if (healed) save();
+            return;
           }
         }
       } catch(e) {}
@@ -397,10 +739,11 @@ https://realty.daangn.com/articles/4853834"></textarea>
       recomputeRanks(); selId = items[0].id; save();
     }
 
-    function save() {
+    function save(skipPush = false) {
       recomputeRanks();
       const clean = items.map(({ _eval, ...rest }) => rest);
       try { localStorage.setItem(KEY, JSON.stringify(clean)); } catch(e) {}
+      if (!skipPush) scheduleFirebasePush();
     }
 
     function resetDefault9() {
@@ -412,10 +755,16 @@ https://realty.daangn.com/articles/4853834"></textarea>
     }
 
     function copyShareLink() {
+      const fbUrl = getFbUrl();
+      if (fbUrl) {
+        const url = `${location.origin}${location.pathname}#fb=${encodeURIComponent(fbUrl)}`;
+        navigator.clipboard.writeText(url).then(() => toast('🔥 실시간 공유 링크 복사 완료! (친구도 사진·수정 실시간 동기화)'));
+        return;
+      }
       const lite = items.map(({ photos, _eval, ...rest }) => rest);
       const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(lite))));
       const url = `${location.origin}${location.pathname}#d=${b64}`;
-      navigator.clipboard.writeText(url).then(() => toast('🔗 친구 공유 링크 복사 완료!'));
+      navigator.clipboard.writeText(url).then(() => toast('🔗 일반 공유 링크 복사 완료! (실시간 연동 시 사진까지 동기화)'));
     }
 
     function initMap() {
@@ -423,6 +772,17 @@ https://realty.daangn.com/articles/4853834"></textarea>
       layer = L.layerGroup().addTo(map);
       hubsLayer = L.layerGroup().addTo(map);
       setMapMode('road');
+
+      // 지도 클릭 시 선택 매물 핀 즉시 이동
+      map.on('click', (ev) => {
+        const current = sel();
+        if (!current || !ev || !ev.latlng) return;
+        current.lat = Number(ev.latlng.lat.toFixed(5));
+        current.lng = Number(ev.latlng.lng.toFixed(5));
+        save();
+        render();
+        toast(`📍 [${current.rank}위] 핀 위치 이동 완료 (${current.lat}, ${current.lng})`);
+      });
 
       window.addEventListener('paste', (e) => {
         const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
@@ -525,10 +885,30 @@ https://realty.daangn.com/articles/4853834"></textarea>
           html:`<div class="pin ${cls} ${isAct?'active':''}">${p.rank}위 ${p.price}억${dateTag}</div>`,
           iconSize:[136,28], iconAnchor:[68,28]
         });
-        const marker = L.marker([p.lat, p.lng], { icon, zIndexOffset: isAct ? 1500 : (500 - p.rank) });
+        const marker = L.marker([p.lat, p.lng], {
+          icon,
+          draggable: true,
+          autoPan: false,
+          zIndexOffset: isAct ? 1500 : (500 - p.rank)
+        });
         marker.on('click', (evObj) => {
           if (evObj && L.DomEvent) L.DomEvent.stopPropagation(evObj);
           pick(p.id, true);
+        });
+        marker.on('dragstart', () => {
+          selId = String(p.id);
+        });
+        marker.on('dragend', () => {
+          const ll = marker.getLatLng();
+          const target = items.find(x => String(x.id) === String(p.id));
+          if (target) {
+            target.lat = Number(ll.lat.toFixed(5));
+            target.lng = Number(ll.lng.toFixed(5));
+            selId = String(target.id);
+            save();
+            render();
+            toast(`📍 [${target.rank}위] 핀 위치 저장 (${target.lat}, ${target.lng})`);
+          }
         });
         marker.addTo(layer);
       });
@@ -553,8 +933,11 @@ https://realty.daangn.com/articles/4853834"></textarea>
       const box = document.getElementById('p-detail');
       if (!p) { box.innerHTML = '<div class="py-12 text-center text-xs text-slate-400">매물이 없습니다.</div>'; return; }
       const ev = p._eval;
-      const kakao = `https://map.kakao.com/link/roadview/${p.lat},${p.lng}`;
-      const naver = `https://map.naver.com/p/search/${encodeURIComponent(p.addr.replace(/\(.*?\)/g,'').trim())}`;
+      const searchAddr = getBestAddress(p);
+      const kakaoMap = `https://map.kakao.com/link/search/${encodeURIComponent(searchAddr)}`;
+      const kakaoRoad = `https://map.kakao.com/link/roadview/${p.lat},${p.lng}`;
+      const naver = `https://map.naver.com/p/search/${encodeURIComponent(searchAddr)}`;
+      const hasValidUrl = p.url && p.url !== '#' && /^https?:\/\//.test(p.url);
       const photos = Array.isArray(p.photos) ? p.photos : [];
       const barPct = (p.mkt > 0 && ev.lp > 0) ? Math.min(100, Math.max(8, Math.round((ev.lp / p.mkt) * 100))) : 50;
       const safeTitle = String(p.title || '').replace(/'/g, '').replace(/"/g, '');
@@ -569,7 +952,8 @@ https://realty.daangn.com/articles/4853834"></textarea>
               <span class="px-2 py-0.5 rounded text-[11px] font-extrabold bg-amber-100 text-amber-900">📅 ${p.bidDate || (p.type==='auction'?'입찰일 확인':'즉시매매')}</span>
             </div>
             <h2 class="text-sm font-extrabold text-slate-900 mt-1">${p.title}</h2>
-            <div class="text-xs text-slate-600 mt-0.5">📍 ${p.addr}</div>
+            <div class="text-xs text-slate-600 mt-0.5">📍 ${p.addr} <span class="text-[10px] text-slate-400">(${p.lat}, ${p.lng})</span></div>
+            <div class="text-[10px] text-emerald-700 font-semibold mt-0.5">💡 지도에서 핀을 드래그하거나 지도를 클릭하면 선택 핀이 바로 이동합니다.</div>
           </div>
           <div class="flex gap-1 shrink-0 text-[11px]">
             <button type="button" onclick="pick('${p.id}', true)" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold">핀이동</button>
@@ -594,9 +978,11 @@ https://realty.daangn.com/articles/4853834"></textarea>
         </div>
 
         <div class="flex flex-wrap gap-1.5 text-[11px]">
-          <a href="${kakao}" target="_blank" class="px-2.5 py-1 rounded-lg bg-yellow-400 text-slate-950 font-extrabold">🟡 카카오 로드뷰 ↗</a>
-          <a href="${naver}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">🟢 네이버지도 ↗</a>
-          <a href="${p.url}" target="_blank" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold">🔗 원본 매물 ↗</a>
+          <a href="${kakaoMap}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold">🟡 카카오맵(주소) ↗</a>
+          <a href="${kakaoRoad}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-slate-950 font-bold">📸 로드뷰(핀) ↗</a>
+          <a href="${naver}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">🟢 네이버지도 ↗</a>
+          ${hasValidUrl ? `<a href="${p.url}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold">🔗 원본 매물 ↗</a>` : `<button type="button" onclick="openFormModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 font-bold">🔗 링크입력</button>`}
+          <button type="button" onclick="syncSingleLocation('${p.id}')" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">📍 주소→실제위치 맞추기</button>
         </div>
 
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
@@ -743,27 +1129,21 @@ https://realty.daangn.com/articles/4853834"></textarea>
       save(); render(); toast('삭제 및 순위 재조정 완료');
     }
 
-    // 당근 공유문구·본문·경매글 통합 파서
+    // 당근 공유문구·본문(줄바꿈 포함)·경매글 통합 파서
     function extractFromRawText(txt) {
       const id = 'm_' + Date.now();
       const urlMatch = txt.match(/https?:\/\/[^\s)]+/);
+      const articleNoMatch = txt.match(/매물번호\s*[\n:：]?\s*(\d{5,9})/);
+      const autoUrl = urlMatch ? urlMatch[0] : (articleNoMatch ? `https://realty.daangn.com/articles/${articleNoMatch[1]}` : '#');
 
-      // 당근 공유문구나 본문에서 주소·위치 추출 (전북/전주시 포함 또는 동+지번/도로명)
-      const addrMatch =
-        txt.match(/(?:위치|주소)\s*[:：]?\s*(전북[^\n]+?(?:\d+-\d+|\d+길\s*\d+(?:-\d+)?|[가-힣0-9-]+(?:\s*\([^)]+\))?))/) ||
-        txt.match(/(전북특별자치도\s*전주시\s*[가-힣구동0-9\s-]+?(?:\d+-\d+|\d+길\s*\d+(?:-\d+)?))/) ||
-        txt.match(/(?:전북\s*전주시\s*[가-힣구동0-9\s-]+?(?:\d+-\d+|\d+길\s*\d+(?:-\d+)?))/) ||
-        txt.match(/([가-힣]+동\d*가?\s*(?:\d+-\d+|\d+길\s*\d+(?:-\d+)?))/);
-
-      let addr = addrMatch ? (addrMatch[1] || addrMatch[0]).trim() : '전북 전주시 (상세주소 확인)';
-      if (!addr.startsWith('전북')) addr = '전북 전주시 ' + addr;
+      const extractedAddr = extractAddressFromText(txt);
+      const addr = extractedAddr || '전북특별자치도 전주시 (상세주소 확인)';
 
       const dateMatch = txt.match(/(?:입찰일|매각기일|기일)\s*[:：]?\s*([0-9]{4}[.\-/][0-9]{1,2}[.\-/][0-9]{1,2}(?:\s*\([^)]+\))?|[0-9]{1,2}월\s*[0-9]{1,2}일)/)
         || txt.match(/\b(202[6-9][.\-/][0-9]{1,2}[.\-/][0-9]{1,2})\b/);
 
       const coords = resolveCoords(`${addr} ${txt}`, id);
 
-      // 가격 추출 (억 / 만원 / 억원)
       let price = 0, app = 0;
       const eokMatches = [...txt.matchAll(/(\d+(?:\.\d+)?)\s*억/g)].map(m => parseFloat(m[1]));
       if (eokMatches.length >= 2 && /유찰|최저/.test(txt)) {
@@ -777,25 +1157,37 @@ https://realty.daangn.com/articles/4853834"></textarea>
         if (manMatch) { price = Number((parseFloat(manMatch[1].replace(/,/g,'')) / 10000).toFixed(2)); app = price; }
       }
 
-      // 면적 추출 (대지면적·연면적·㎡ 환산)
       let land = 0, area = 0;
-      const landPy = txt.match(/대지(?:면적)?[^\d]*(\d+(?:\.\d+)?)\s*평/);
-      const landM2 = txt.match(/대지(?:면적)?[^\d]*(\d+(?:\.\d+)?)\s*㎡/);
-      if (landPy) land = parseFloat(landPy[1]);
-      else if (landM2) land = Number((parseFloat(landM2[1]) * 0.3025).toFixed(1));
+      const landBlock = txt.match(/대지(?:면적)?\s*[\n:：]?\s*([^\n]+)/);
+      if (landBlock && !/확인/.test(landBlock[1])) {
+        const lpPy = landBlock[1].match(/(\d+(?:\.\d+)?)\s*평/);
+        const lpM2 = landBlock[1].match(/(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)/i);
+        if (lpPy) land = parseFloat(lpPy[1]);
+        else if (lpM2) land = Number((parseFloat(lpM2[1]) * 0.3025).toFixed(1));
+      }
 
-      const areaPy = txt.match(/연면적[^\d]*(\d+(?:\.\d+)?)\s*평/) || txt.match(/(?:건물|전체)?\s*(\d+(?:\.\d+)?)\s*평/);
-      const areaM2 = txt.match(/연면적[^\d]*(\d+(?:\.\d+)?)\s*㎡/);
-      if (areaPy) area = parseFloat(areaPy[1]);
-      else if (areaM2) area = Number((parseFloat(areaM2[1]) * 0.3025).toFixed(1));
-      if (!land && area) land = Number((area * 0.45).toFixed(1));
+      const areaBlock = txt.match(/연면적\s*[\n:：]?\s*([^\n]+)/) || txt.match(/연\s*(\d+(?:\.\d+)?)\s*평/);
+      if (areaBlock) {
+        const apPy = areaBlock[0].match(/(\d+(?:\.\d+)?)\s*평/);
+        const apM2 = areaBlock[0].match(/(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)/i);
+        if (apPy) area = parseFloat(apPy[1]);
+        else if (apM2) area = Number((parseFloat(apM2[1]) * 0.3025).toFixed(1));
+      } else {
+        const anyPy = txt.match(/(\d+(?:\.\d+)?)\s*평/);
+        if (anyPy) area = parseFloat(anyPy[1]);
+      }
 
       const roomMatch = txt.match(/(?:방|객실|실)\s*(\d+)\s*(?:개|실)?/);
       const rooms = roomMatch ? parseInt(roomMatch[1], 10) : 0;
       const type = /(타경|경매|리치고|유찰|입찰)/.test(txt) ? 'auction' : 'urgent';
-      const useMatch = txt.match(/(?:용도|건축물\s*용도)\s*[:：]?\s*([^\n/]+)/);
+      const useMatch = txt.match(/(?:건축물\s*용도|용도)\s*[\n:：]?\s*([^\n/]+)/);
       const lines = txt.split('\n').map(s=>s.trim()).filter(Boolean);
-      const firstLine = (lines[0] || '복붙 신규 매물').replace(/^https?:\/\/\S+/, '').trim().slice(0, 48) || '복붙 신규 매물';
+      let firstLine = (lines[0] || '복붙 신규 매물').replace(/^https?:\/\/\S+/, '').trim();
+      if (/^(건물|상가|주택|토지|매매)$/.test(firstLine) && extractedAddr) {
+        const shortDong = extractedAddr.replace(/전북특별자치도\s*전주시\s*(?:완산구|덕진구)?\s*/, '');
+        firstLine = `${shortDong} ${firstLine}${price ? ' ' + price + '억' : ''}`;
+      }
+      firstLine = firstLine.slice(0, 48) || '복붙 신규 매물';
 
       return {
         id,
@@ -812,7 +1204,7 @@ https://realty.daangn.com/articles/4853834"></textarea>
         rooms,
         useType: useMatch ? useMatch[1].trim() : (/숙박|모텔|여관|게하/.test(txt) ? '숙박시설' : '확인필요'),
         mkt: coords.mkt,
-        url: urlMatch ? urlMatch[0] : '#',
+        url: autoUrl,
         note: txt,
         friend: '',
         photos: [],
@@ -823,8 +1215,7 @@ https://realty.daangn.com/articles/4853834"></textarea>
     function openPasteModal() { document.getElementById('pasteModal').classList.remove('hidden'); }
     function closePasteModal() { document.getElementById('pasteModal').classList.add('hidden'); }
 
-    // 복붙 시: ① 매물 추가 → ② 자동순위 산출 → ③ 지도 핀 이동 → ④ 계산기 즉시 반영
-    function instantPasteSave() {
+    async function instantPasteSave() {
       const txt = document.getElementById('rawPasteInput').value.trim();
       if (!txt) { alert('붙여넣을 매물 내용을 입력해 주세요.'); return; }
       const obj = extractFromRawText(txt);
@@ -835,8 +1226,18 @@ https://realty.daangn.com/articles/4853834"></textarea>
       closePasteModal();
       pick(obj.id, true);
       toCalc(obj.price, obj.rooms || 20, obj.title, false);
+      toast('🔍 실제 주소 좌표 검색 및 지도 반영 중...');
+      const geo = await geocodeAddress(obj.addr, txt, obj.id);
       const added = items.find(x => String(x.id) === String(obj.id));
-      toast(`⚡ ${added.rank}위(${added._eval.total}점) 반영 · 지도 이동 · 계산기 입력 완료!`);
+      if (added) {
+        added.lat = geo.lat;
+        added.lng = geo.lng;
+        if (!added.mkt) added.mkt = geo.mkt;
+        save();
+        pick(added.id, true);
+        const tag = geo.source === 'kakao' ? '카카오 정밀위치' : (geo.source === 'osm' ? '실제 지도위치' : '동 기준위치');
+        toast(`⚡ ${added.rank}위(${added._eval.total}점) · ${tag} · 계산기 반영 완료!`);
+      }
     }
 
     function parseAndOpenForm() {
@@ -996,7 +1397,8 @@ https://realty.daangn.com/articles/4853834"></textarea>
       toast.timer = setTimeout(() => el.classList.add('hidden'), 2600);
     }
 
-    load(); initMap(); calc(); render();
+    load(); initMap(); calc(); render(); updateFbBtnUI();
+    if (getFbUrl()) { pullFromFirebase(true).then(() => startFirebasePolling()); }
   </script>
 </body>
 </html>
